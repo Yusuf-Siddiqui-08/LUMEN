@@ -126,7 +126,7 @@ for i = 1:numFloors
     summary(i, :) = [floorNum, capacity, hours(p), peakPeople, peakPercent, ...
                      hours(q), quietDb, hours(l), loudDb, r2, slope];   % one row for printed table
 
-    plotFloor(floorNum, capacity, hours, people, noise, stats, source, outputFolder, showFigures);   % draw this floors graphs
+    plotFloor(floorNum, capacity, hours, people, noise, stats, outputFolder, showFigures);   % draw this floors graphs
 end
 
 % print summary table in command window
@@ -158,41 +158,32 @@ fclose(fid);                                                    % done close it
 fprintf('Saved %s\n', jsonFile);
 
 %% 4 overview graph all floors together
-c = colors();   % lumen colours
-% legend names like floor 8 (62 seats)
+% legend names like floor 8
 names = cell(1, numFloors);
 for i = 1:numFloors
-    names{i} = sprintf('Floor %d (%d seats)', cfg.floors(i).floor, cfg.floors(i).capacity);
+    names{i} = sprintf('Floor %d', cfg.floors(i).floor);
 end
-% navy window invert hardcopy off keeps navy when saving
-fig = figure('Name', 'LUMEN SLC Floors 2-8 - Typical Weekday Overview (MATLAB)', 'Color', c.navy, ...
-             'InvertHardcopy', 'off', 'Visible', showFigures, 'Position', [80, 80, 1280, 680]);
-sgtitle(sprintf('TMU SLC Floors 2-8 - Typical Weekday Comparison (%s)', sourceTag(source)), ...
-    'Color', c.white, 'FontWeight', 'bold', 'FontSize', 14);   % big title on top
-lineColors = lines(numFloors);   % one colour per floor
+fig = figure('Visible', showFigures, 'Position', [80, 80, 1280, 680]);   % new window hidden unless asked
 
 % top graph how full each floor is
 subplot(2, 1, 1);
-hold on;   % keep adding lines dont wipe
-for i = 1:numFloors
-    plot(hours, allPercent(i, :), '-o', 'LineWidth', 1.9, 'MarkerSize', 4, 'Color', lineColors(i, :));   % one line per floor
-end
-yline(100, '--', '100% Full', 'Color', c.red, 'LineWidth', 1.1, 'LabelHorizontalAlignment', 'left', 'FontSize', 9);   % full line
-navyAxes(hours, 0.5, 'FOOT TRAFFIC UTILIZATION BY FLOOR (% OF SEATS TAKEN)', 'Occupancy (%)');   % navy look and labels
-ylim([0, 108]);
-legend(names, 'Location', 'eastoutside', 'TextColor', c.grey, 'Color', c.navy, 'EdgeColor', c.blue);   % legend on right
+plot(hours, allPercent, '-o', 'LineWidth', 1.5);   % each row is one floor so one line per floor
+yline(100, 'r--', '100% Full');                    % full line
+title('How full each floor is (% of seats taken)');
+ylabel('Occupancy (%)');
+legend(names, 'Location', 'eastoutside');          % legend on right
+grid on;
 
 % bottom graph noise on each floor
 subplot(2, 1, 2);
-hold on;
-for i = 1:numFloors
-    plot(hours, allNoise(i, :), '-o', 'LineWidth', 1.9, 'MarkerSize', 4, 'Color', lineColors(i, :));
-end
-yline(45, '--', '45 dB Quiet', 'Color', c.green, 'LineWidth', 1.1, 'LabelHorizontalAlignment', 'left', 'FontSize', 9);     % under this is quiet
-yline(60, '--', '60 dB Social', 'Color', c.lightRed, 'LineWidth', 1.1, 'LabelHorizontalAlignment', 'left', 'FontSize', 9); % over this is social
-navyAxes(hours, 0.5, 'ACOUSTIC LEVEL BY FLOOR (dB Leq)', 'Noise (dB Leq)');
-ylim([30, 70]);
-legend(names, 'Location', 'eastoutside', 'TextColor', c.grey, 'Color', c.navy, 'EdgeColor', c.blue);
+plot(hours, allNoise, '-o', 'LineWidth', 1.5);
+yline(45, 'g--', '45 dB Quiet');    % under this is quiet
+yline(60, 'r--', '60 dB Social');   % over this is social
+title('Noise on each floor (dB)');
+xlabel('Hour of day');
+ylabel('Noise (dB)');
+legend(names, 'Location', 'eastoutside');
+grid on;
 saveGraph(fig, outputFolder, 'slc_all_floors_peak_hours', showFigures);   % save png and svg
 fprintf('Saved graphs in %s\n', outputFolder);
 end
@@ -280,14 +271,14 @@ tbl = readtable(csvFile, opts);
 end
 
 
-function plotFloor(floorNum, capacity, hours, people, noise, stats, source, outputFolder, showFigures)
+function plotFloor(floorNum, capacity, hours, people, noise, stats, outputFolder, showFigures)
 % two graphs side by side for one floor foot traffic and noise
-c = colors();
-% navy window invert hardcopy off keeps navy when saving
-fig = figure('Name', sprintf('LUMEN Floor %d - Peak Hours (MATLAB)', floorNum), 'Color', c.navy, ...
-             'InvertHardcopy', 'off', 'Visible', showFigures, 'Position', [60, 80, 1280, 500]);
-sgtitle(sprintf('SLC Floor %d - Typical Weekday Peak Hours (%s)', floorNum, sourceTag(source)), ...
-    'Color', c.white, 'FontWeight', 'bold', 'FontSize', 14);   % big title on top
+green = [0.24, 0.86, 0.59];
+gold = [0.96, 0.71, 0.00];
+red = [0.95, 0.37, 0.37];
+
+fig = figure('Visible', showFigures, 'Position', [60, 80, 1280, 500]);   % new window hidden unless asked
+sgtitle(sprintf('SLC Floor %d - Typical Weekday Peak Hours', floorNum));  % big title on top
 
 % ---- left graph foot traffic one bar per hour ----
 subplot(1, 2, 1);
@@ -296,147 +287,49 @@ for h = 1:length(hours)
     freeSeats = capacity - people(h);   % seats left this hour
     % green 10 plus free gold under 10 red full
     if freeSeats >= 10
-        barColor = c.green;
+        barColor = green;
     elseif freeSeats > 0
-        barColor = c.gold;
+        barColor = gold;
     else
-        barColor = c.red;
+        barColor = red;
     end
-    bar(hours(h), people(h), 0.68, 'FaceColor', barColor, 'EdgeColor', 'none');   % draw this one bar
+    bar(hours(h), people(h), 0.7, 'FaceColor', barColor);   % draw this one bar
 end
-bar(stats.peak_hour, stats.peak_people, 0.68, 'FaceColor', 'none', 'EdgeColor', c.white, 'LineWidth', 1.8);   % white outline on busiest bar
-yline(capacity, '--', sprintf('Capacity (%d)', capacity), 'Color', c.blue, 'LineWidth', 1.2, ...
-    'LabelHorizontalAlignment', 'left', 'LabelVerticalAlignment', 'bottom', 'FontSize', 9);   % seat count line
-trend = plot(hours, stats.trend_people, '--', 'Color', c.white, 'LineWidth', 1.7);   % 3 hour trend dashed
-
-yTop = max([capacity, people, 1]);   % tallest thing on graph
-% peak label just above busiest bar but not off the top
-text(stats.peak_hour, min(yTop * 1.08, stats.peak_people + max(1.8, yTop * 0.045)), ...
-    sprintf('Peak, %d', stats.peak_people), 'Color', c.white, 'FontWeight', 'bold', ...
-    'FontSize', 10, 'HorizontalAlignment', 'center');
-
-navyAxes(hours, 0.7, sprintf('FOOT TRAFFIC BY HOUR - Busiest ~%s (%d of %d seats)', ...
-    hourLabel(stats.peak_hour, true), stats.peak_people, capacity), 'People on floor');   % navy look and labels
-ylim([0, ceil(yTop * 1.14)]);   % bit of room on top
-
-% invisible shapes only so legend shows the 3 bar colours
-keyGreen = fill(NaN, NaN, c.green, 'EdgeColor', 'none');
-keyGold = fill(NaN, NaN, c.gold, 'EdgeColor', 'none');
-keyRed = fill(NaN, NaN, c.red, 'EdgeColor', 'none');
-legend([keyGreen, keyGold, keyRed, trend], ...
-    {'10+ free', 'Under 10 free', sprintf('Full (%d)', capacity), '3-hr trend (movmean)'}, ...
-    'Location', 'northeast', 'TextColor', c.grey, 'Color', c.navy, 'EdgeColor', c.blue, 'FontSize', 8.5);
+plot(hours, stats.trend_people, 'k--', 'LineWidth', 1.5);    % 3 hour trend dashed
+yline(capacity, 'b--', sprintf('Capacity (%d)', capacity));  % seat count line
+% peak label just above busiest bar
+text(stats.peak_hour, stats.peak_people + 2, sprintf('Peak, %d', stats.peak_people), ...
+    'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+ylim([0, capacity * 1.15]);   % bit of room on top
+title(sprintf('Foot traffic - busiest at %d:00 (%d of %d seats)', ...
+    stats.peak_hour, stats.peak_people, capacity));
+xlabel('Hour of day');
+ylabel('People on floor');
+grid on;
 
 % ---- right graph noise line over coloured bands ----
 subplot(1, 2, 2);
 hold on;
-yLow = max(25, min(40, floor((min(noise) - 6) / 5) * 5));   % bottom of y axis rounded to 5 between 25 and 40
-yHigh = max(65, ceil((max(noise) + 4) / 5) * 5);            % top of y axis rounded to 5 at least 65
-x = [hours(1) - 0.6, hours(end) + 0.6, hours(end) + 0.6, hours(1) - 0.6];   % band corners left to right
-fill(x, [yLow, yLow, 45, 45], c.green, 'FaceAlpha', 0.10, 'EdgeColor', 'none');   % green band quiet under 45
-fill(x, [45, 45, 60, 60], c.gold, 'FaceAlpha', 0.09, 'EdgeColor', 'none');        % gold band chatter 45 to 60
-fill(x, [60, 60, yHigh, yHigh], c.red, 'FaceAlpha', 0.10, 'EdgeColor', 'none');   % red band social over 60
-yline(45, '--', '45 dB Quiet', 'Color', c.green, 'LineWidth', 1.2, ...
-    'LabelHorizontalAlignment', 'left', 'LabelVerticalAlignment', 'bottom', 'FontSize', 8.5);
-yline(60, '--', '60 dB Social', 'Color', c.lightRed, 'LineWidth', 1.2, ...
-    'LabelHorizontalAlignment', 'left', 'LabelVerticalAlignment', 'bottom', 'FontSize', 8.5);
-
-trend = plot(hours, stats.trend_noise_db, ':', 'Color', c.white, 'LineWidth', 1.7);   % 3 hour trend dotted
-noiseLine = plot(hours, noise, '-', 'Color', c.blue, 'LineWidth', 2.4);              % main noise line
-
-% dot on every hour green under 45 gold up to 60 red above
-% quietest hour gets a bigger dot with white edge
-for h = 1:length(hours)
-    if noise(h) < 45
-        dotColor = c.green;
-    elseif noise(h) <= 60
-        dotColor = c.gold;
-    else
-        dotColor = c.lightRed;
-    end
-    if hours(h) == stats.quietest_hour
-        scatter(hours(h), noise(h), 95, dotColor, 'filled', 'MarkerEdgeColor', c.white, 'LineWidth', 1.8);   % big dot
-    else
-        scatter(hours(h), noise(h), 40, dotColor, 'filled', 'MarkerEdgeColor', c.card, 'LineWidth', 1.0);    % normal dot
-    end
-end
-
-labelY = stats.quietest_db + 2.2;   % quietest label just above the dot
-% too close to the top then put it below
-if labelY > yHigh - 2
-    labelY = stats.quietest_db - 2.6;
-end
-text(stats.quietest_hour, labelY, sprintf('Quietest, %.1f dB', stats.quietest_db), 'Color', c.white, ...
-    'FontWeight', 'bold', 'FontSize', 10, 'HorizontalAlignment', 'center');
-
-navyAxes(hours, 0.6, sprintf('NOISE BY HOUR - Quietest ~%s (%.1f dB) | R^2 = %.2f', ...
-    hourLabel(stats.quietest_hour, true), stats.quietest_db, stats.traffic_noise_r2), 'Noise level (dB Leq)');
+yLow = 25;                         % bottom of y axis
+yHigh = max(65, max(noise) + 5);   % top of y axis at least 65
+x = [hours(1), hours(end), hours(end), hours(1)];   % band corners left to right
+fill(x, [yLow, yLow, 45, 45], green, 'FaceAlpha', 0.15, 'EdgeColor', 'none');   % green band quiet under 45
+fill(x, [45, 45, 60, 60], gold, 'FaceAlpha', 0.15, 'EdgeColor', 'none');        % gold band chatter 45 to 60
+fill(x, [60, 60, yHigh, yHigh], red, 'FaceAlpha', 0.15, 'EdgeColor', 'none');   % red band social over 60
+plot(hours, stats.trend_noise_db, 'k:', 'LineWidth', 1.5);   % 3 hour trend dotted
+plot(hours, noise, 'b-o', 'LineWidth', 2);                   % main noise line
+plot(stats.quietest_hour, stats.quietest_db, 'ko', 'MarkerSize', 12, 'LineWidth', 2);   % circle the quietest hour
+% quietest label just above the circle
+text(stats.quietest_hour, stats.quietest_db + 2, sprintf('Quietest, %.1f dB', stats.quietest_db), ...
+    'HorizontalAlignment', 'center', 'FontWeight', 'bold');
 ylim([yLow, yHigh]);
-legend([noiseLine, trend], ...
-    {'Hourly Leq (dB)', sprintf('3-hr trend (+%.2f dB/person)', stats.noise_slope_db_per_person)}, ...
-    'Location', 'northeast', 'TextColor', c.grey, 'Color', c.navy, 'EdgeColor', c.blue, 'FontSize', 8.5);
+title(sprintf('Noise - quietest at %d:00 (%.1f dB), R^2 = %.2f, +%.2f dB per person', ...
+    stats.quietest_hour, stats.quietest_db, stats.traffic_noise_r2, stats.noise_slope_db_per_person));
+xlabel('Hour of day');
+ylabel('Noise (dB)');
+grid on;
 
 saveGraph(fig, outputFolder, sprintf('floor_%d_peak_hours', floorNum), showFigures);   % save png and svg
-end
-
-
-function navyAxes(hours, xPad, titleText, yText)
-% give current graph the dark navy lumen look hour labels and a title
-c = colors();
-% navy graph area grey axes faint blue grid
-set(gca, 'Color', c.card, 'XColor', c.grey, 'YColor', c.grey, 'Box', 'off', ...
-    'TickDir', 'out', 'LineWidth', 1.0, 'FontSize', 10, 'GridColor', c.blue, 'GridAlpha', 0.16);
-grid on;
-% x labels like 7a 8a 12p
-labels = cell(1, length(hours));
-for h = 1:length(hours)
-    labels{h} = hourLabel(hours(h), false);
-end
-xlim([hours(1) - xPad, hours(end) + xPad]);   % little gap on both sides
-xticks(hours);                                % one tick per hour
-xticklabels(labels);
-ylabel(yText, 'Color', c.grey, 'FontWeight', 'bold');
-title(titleText, 'Color', c.white, 'FontSize', 11, 'FontWeight', 'bold');
-end
-
-
-function c = colors()
-% lumen colours as red green blue from 0 to 1
-c.navy = [0.043, 0.106, 0.227];       % page background #0b1b3a
-c.card = [0.075, 0.161, 0.322];       % graph background #132952
-c.blue = [0.459, 0.678, 0.918];       % #75adea
-c.green = [0.239, 0.859, 0.588];      % #3ddb96
-c.gold = [0.957, 0.714, 0.004];       % #f4b601
-c.red = [0.949, 0.369, 0.369];        % #f25e5e
-c.lightRed = [1.000, 0.561, 0.541];   % #ff8f8a
-c.grey = [0.788, 0.839, 0.933];       % #c9d6ee
-c.white = [1, 1, 1];
-end
-
-
-function tag = sourceTag(source)
-% text saying if graphs use measured or sample data
-tag = ['Typical weekday | ', source, ' (MATLAB)'];
-end
-
-
-function label = hourLabel(h, longStyle)
-% 13 becomes 1p short or 1 pm long
-if h >= 12
-    amPm = 'PM';   % noon or later
-else
-    amPm = 'AM';
-end
-h12 = mod(h, 12);   % 24 hour to 12 hour
-% 0 means 12 like midnight or noon
-if h12 == 0
-    h12 = 12;
-end
-if longStyle
-    label = sprintf('%d %s', h12, amPm);              % 1 pm
-else
-    label = sprintf('%d%s', h12, lower(amPm(1)));     % 1p
-end
 end
 
 
@@ -445,14 +338,7 @@ function saveGraph(fig, outputFolder, name, showFigures)
 if ~isfolder(outputFolder)
     mkdir(outputFolder);   % make output folder if missing
 end
-c = colors();
-pngFile = fullfile(outputFolder, [name, '.png']);
-% newer matlab has exportgraphics keep the navy background
-if exist('exportgraphics', 'file')
-    exportgraphics(fig, pngFile, 'Resolution', 200, 'BackgroundColor', c.navy);
-else
-    print(fig, pngFile, '-dpng', '-r200');   % older matlab
-end
+print(fig, fullfile(outputFolder, [name, '.png']), '-dpng', '-r200');   % png at 200 dpi
 % some computers with no screen cant make svg thats fine
 try
     print(fig, fullfile(outputFolder, [name, '.svg']), '-dsvg');

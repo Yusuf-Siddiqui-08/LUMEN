@@ -9,11 +9,11 @@ This directory contains the actual **MATLAB** data-processing and visualization 
 
 | File | Purpose |
 | --- | --- |
-| `run_lumen_peak_hours.m` | Main pipeline entrypoint: loads logs, computes metrics, writes `web/src/data/peakHours.json`, and saves all MATLAB figures |
-| `load_lumen_snapshots.m` | Reads snapshots from `server/data/lumen.db` (Database Toolbox `sqlite()` or `sqlite3` CLI), `matlab/snapshots.csv`, or `matlab/sample_snapshots.csv` |
-| `compute_peak_hours.m` | Converts UTC timestamps to `America/Toronto`, filters out weekends & `stale == 1`, computes hourly mean occupancy, energetic $L_{\text{eq}}$, `movmean(..., 3)`, `corrcoef`, and `polyfit` |
-| `export_peak_hours_json.m` | Exports `web/src/data/peakHours.json` matching the web schema while preserving floor order (`8` to `2`) |
-| `plot_peak_hours_graphs.m` | Renders both MATLAB graphs side-by-side for each floor (`floor_2_peak_hours` .. `floor_8_peak_hours`) plus `slc_all_floors_peak_hours` in `matlab/output/` |
+| `run_lumen_peak_hours.m` | The whole pipeline in one file. The main function runs these local functions in order: |
+| &nbsp;&nbsp;`load_lumen_snapshots` | Reads snapshots from `server/data/lumen.db` (Database Toolbox `sqlite()` or `sqlite3` CLI), `matlab/snapshots.csv`, or `matlab/sample_snapshots.csv` |
+| &nbsp;&nbsp;`compute_peak_hours` | Converts UTC timestamps to `America/Toronto`, filters out weekends & `stale == 1`, computes hourly mean occupancy, energetic $L_{\text{eq}}$, `movmean(..., 3)`, `corrcoef`, and `polyfit` |
+| &nbsp;&nbsp;`export_peak_hours_json` | Exports `web/src/data/peakHours.json` matching the web schema while preserving floor order (`8` to `2`) |
+| &nbsp;&nbsp;`plot_peak_hours_graphs` | Renders both MATLAB graphs side-by-side for each floor (`floor_2_peak_hours` .. `floor_8_peak_hours`) plus `slc_all_floors_peak_hours` in `matlab/output/` |
 | `sample_snapshots.csv` | 5-weekday sample snapshot log (`minute,floor,on_floor,seats_free,capacity,noise_db,stale`) matching `server/src/persistence.ts` |
 
 ## Running in MATLAB or MATLAB Online

@@ -54,11 +54,7 @@ lumen-site/
 │   ├── src/persistence.ts  saved gate baselines (JSON) + optional SQLite history
 │   └── test/               Vitest
 ├── matlab/                 MATLAB analytics & plotting pipeline for both peak-hour graphs
-│   ├── run_lumen_peak_hours.m      entrypoint: compute datasets, export JSON & plot both graphs
-│   ├── load_lumen_snapshots.m      reads server/data/lumen.db (SQLite) or CSV logs
-│   ├── compute_peak_hours.m        hourly occupancy, energetic Leq, movmean trends, R^2 regression
-│   ├── export_peak_hours_json.m    writes web/src/data/peakHours.json
-│   ├── plot_peak_hours_graphs.m    plots Foot Traffic + Noise MATLAB figures to matlab/output/
+│   ├── run_lumen_peak_hours.m      the whole pipeline in one file: load logs, compute, export JSON, plot
 │   └── sample_snapshots.csv        5-weekday sample snapshot log (2,439 rows)
 ├── web/                    Vite + React + TypeScript + React Router
 │   ├── src/components/     floor plan, peak-hour charts, QR code, kiosk frame

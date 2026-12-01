@@ -34,7 +34,7 @@ matlab -batch "run('matlab/run_lumen_peak_hours.m')"
 
 ## Exporting live SQLite snapshots
 
-`server/data/lumen.db` is read with the `sqlite3` command line tool. If `sqlite3` is not installed (e.g., MATLAB Online), export the server's SQLite `snapshots` table to `matlab/snapshots.csv` with Node:
+`server/data/lumen.db` is read with the Database Toolbox `sqlite()` function, or the `sqlite3` command line tool if the toolbox is missing. If neither is available (e.g., MATLAB Online), export the server's SQLite `snapshots` table to `matlab/snapshots.csv` with Node:
 
 ```bash
 npm run export:snapshots

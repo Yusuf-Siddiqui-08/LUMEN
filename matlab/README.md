@@ -1,43 +1,24 @@
-# LUMEN MATLAB Peak Hours Pipeline
+# LUMEN MATLAB files
 
-This directory contains the actual **MATLAB** data-processing and visualization pipeline that computes LUMEN's typical-weekday hourly datasets (`people` and `noise_db`) and generates **both peak-hour graphs**:
+These three MATLAB files hold the analyses used in the report's MATLAB section. Each one prints a table in the Command Window and saves its figures to `matlab/output/`.
 
-1. **Foot Traffic by Hour** — occupancy bar chart color-coded by seat availability (`10+ free`, `Under 10 free`, `Full`), dashed floor capacity line, peak callout, and 3-hour moving-average trend (`movmean`).
-2. **Noise by Hour** — acoustic $L_{\text{eq}}$ curve across shaded `Quiet` (`<45 dB`), `Low chatter` (`45–60 dB`), and `Social` (`>60 dB`) bands, quietest-hour callout, 3-hour moving-average trend, and occupancy-vs-noise correlation ($R^2$, slope in dB/person via `corrcoef` & `polyfit`).
+| File | What it does | Report figure / table | Decision it informed |
+| --- | --- | --- | --- |
+| `run_lumen_peak_hours.m` | Loads the snapshot log (`server/data/lumen.db`, `matlab/snapshots.csv`, or the 5-weekday `sample_snapshots.csv`). It keeps weekday, non-stale rows from 7 AM to 11 PM (Toronto time) and works out, for each floor and hour, the average people count and the energy-average noise level (Leq). It then adds 3-hour trends (`movmean`), the busiest, quietest and loudest hours, and the people-vs-noise fit (`corrcoef`, `polyfit`). It writes `web/src/data/peakHours.json` for the website and saves `floor_2..8_peak_hours.png/.svg` and `slc_all_floors_peak_hours.png/.svg`. | Figure 1 | The typical-weekday charts shown in each floor's detail view, and the data used by the next file |
+| `recommendation_threshold_check.m` | Reads `peakHours.json`. It tries recommendation thresholds of 5 to 30 free seats and reports, for each one, how often a floor qualifies, which floor students get sent to on average, and how many seats are left there. Saves `threshold_sensitivity.png`. | Table 1 (Figure 2 optional) | The 15-free-seat rule behind the "go to Floor N" recommendation |
+| `gate_timing_check.m` | Engineering calculation for the two-beam laser door counter. Using the 40 ms filter, the 2 s crossing timeout and a 25 to 30 cm torso, it finds the range of walking speeds each beam spacing counts correctly. Saves `gate_spacing_design_space.png`. | Table 2, Figure 3 | The 12 cm beam spacing and the walking speeds used in gate testing |
+| `sample_snapshots.csv` | 5-weekday **sample** snapshot log (`minute,floor,on_floor,seats_free,capacity,noise_db,stale`), in the same format the server logs. | | |
 
-## Files
+## How to run
 
-| File | Purpose |
-| --- | --- |
-| `run_lumen_peak_hours.m` | The whole pipeline in one short file: loads the log, computes hourly occupancy, energetic $L_{\text{eq}}$, `movmean(..., 3)` trends, `corrcoef` and `polyfit`, writes `web/src/data/peakHours.json`, and saves the graphs (`floor_2_peak_hours` .. `floor_8_peak_hours` and `slc_all_floors_peak_hours`) in `matlab/output/` |
-| `sample_snapshots.csv` | 5-weekday sample snapshot log (`minute,floor,on_floor,seats_free,capacity,noise_db,stale`) matching `server/src/persistence.ts` |
-
-## Running in MATLAB or MATLAB Online
-
-Open the repository root (or `matlab/`) in MATLAB and run:
+Open the repository in MATLAB (R2021a or newer) and run the files in this order. The second file reads what the first one writes.
 
 ```matlab
 run('matlab/run_lumen_peak_hours.m')
+run('matlab/recommendation_threshold_check.m')
+run('matlab/gate_timing_check.m')
 ```
 
-Or pass an explicit SQLite/CSV path and display interactive figure windows:
+To use real sensor data instead of the sample, export the server's SQLite log first with `npm run export:snapshots`. You can skip this if MATLAB can read `server/data/lumen.db` directly, which needs the Database Toolbox or the `sqlite3` tool.
 
-```matlab
-dataset = run_lumen_peak_hours('matlab/sample_snapshots.csv', true);
-```
-
-From a terminal with MATLAB on `PATH`:
-
-```bash
-matlab -batch "run('matlab/run_lumen_peak_hours.m')"
-```
-
-## Exporting live SQLite snapshots
-
-`server/data/lumen.db` is read with the Database Toolbox `sqlite()` function, or the `sqlite3` command line tool if the toolbox is missing. If neither is available (e.g., MATLAB Online), export the server's SQLite `snapshots` table to `matlab/snapshots.csv` with Node:
-
-```bash
-npm run export:snapshots
-```
-
-`run_lumen_peak_hours.m` automatically picks up `server/data/lumen.db` or `matlab/snapshots.csv` when present, and falls back to `matlab/sample_snapshots.csv` otherwise.
+**Note:** `sample_snapshots.csv` is sample data, not measured data. Figure 1 and Table 1 should be re-run once real logs exist.

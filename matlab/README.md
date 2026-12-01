@@ -9,11 +9,7 @@ This directory contains the actual **MATLAB** data-processing and visualization 
 
 | File | Purpose |
 | --- | --- |
-| `run_lumen_peak_hours.m` | The whole pipeline in one file. The main function runs these local functions in order: |
-| &nbsp;&nbsp;`load_lumen_snapshots` | Reads snapshots from `server/data/lumen.db` (Database Toolbox `sqlite()` or `sqlite3` CLI), `matlab/snapshots.csv`, or `matlab/sample_snapshots.csv` |
-| &nbsp;&nbsp;`compute_peak_hours` | Converts UTC timestamps to `America/Toronto`, filters out weekends & `stale == 1`, computes hourly mean occupancy, energetic $L_{\text{eq}}$, `movmean(..., 3)`, `corrcoef`, and `polyfit` |
-| &nbsp;&nbsp;`export_peak_hours_json` | Exports `web/src/data/peakHours.json` matching the web schema while preserving floor order (`8` to `2`) |
-| &nbsp;&nbsp;`plot_peak_hours_graphs` | Renders both MATLAB graphs side-by-side for each floor (`floor_2_peak_hours` .. `floor_8_peak_hours`) plus `slc_all_floors_peak_hours` in `matlab/output/` |
+| `run_lumen_peak_hours.m` | The whole pipeline in one short file: loads the log, computes hourly occupancy, energetic $L_{\text{eq}}$, `movmean(..., 3)` trends, `corrcoef` and `polyfit`, writes `web/src/data/peakHours.json`, and saves the graphs (`floor_2_peak_hours` .. `floor_8_peak_hours` and `slc_all_floors_peak_hours`) in `matlab/output/` |
 | `sample_snapshots.csv` | 5-weekday sample snapshot log (`minute,floor,on_floor,seats_free,capacity,noise_db,stale`) matching `server/src/persistence.ts` |
 
 ## Running in MATLAB or MATLAB Online
@@ -36,9 +32,9 @@ From a terminal with MATLAB on `PATH`:
 matlab -batch "run('matlab/run_lumen_peak_hours.m')"
 ```
 
-## Exporting live SQLite snapshots without Database Toolbox
+## Exporting live SQLite snapshots
 
-If your MATLAB install (e.g., MATLAB Online) does not include Database Toolbox, export the server's SQLite `snapshots` table to `matlab/snapshots.csv` with Node:
+`server/data/lumen.db` is read with the `sqlite3` command line tool. If `sqlite3` is not installed (e.g., MATLAB Online), export the server's SQLite `snapshots` table to `matlab/snapshots.csv` with Node:
 
 ```bash
 npm run export:snapshots

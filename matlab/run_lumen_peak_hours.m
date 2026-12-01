@@ -35,6 +35,9 @@ keep = ~isnat(times) & ~isweekend(times) & ismember(hour(times), hours) ...
      & tbl.stale == 0 & ~isnan(tbl.on_floor) & ismember(tbl.floor, [cfg.floors.floor]);
 tbl = tbl(keep, :);
 tblHour = hour(times(keep));
+if height(tbl) == 0
+    error('No usable weekday rows between %d:00 and %d:00 (%s).', hours(1), hours(end), cfg.timezone);
+end
 
 %% 2. Work out each floor
 numFloors = length(cfg.floors);
@@ -66,6 +69,12 @@ for i = 1:numFloors
     end
 
     % Fill in any missing hours.
+    if any(isnan(people))
+        warning('Floor %d is missing people data for %d hour(s). Filling the gaps.', floorNum, sum(isnan(people)));
+    end
+    if any(isnan(noise))
+        warning('Floor %d is missing noise data for %d hour(s). Filling the gaps.', floorNum, sum(isnan(noise)));
+    end
     if all(isnan(people))
         people(:) = 0;
     end
@@ -117,7 +126,11 @@ disp(array2table(summary, 'VariableNames', {'floor', 'capacity', 'peak_hour', 'p
 
 %% 3. Save the JSON file for the website
 result.source = source;
-result.description = ['Typical weekday, ', source, ' sensor averages computed via MATLAB'];
+if strcmp(source, 'measured')
+    result.description = 'Typical weekday, measured sensor averages computed via MATLAB';
+else
+    result.description = 'Typical weekday, sample sensor snapshot averages computed via MATLAB';
+end
 result.pipeline.engine = 'MATLAB';
 result.pipeline.script = 'matlab/run_lumen_peak_hours.m';
 result.pipeline.timezone = cfg.timezone;
@@ -187,23 +200,56 @@ else
     source = 'measured';
 end
 
-% A SQLite database is first copied to a temporary CSV with the sqlite3 tool.
-csvFile = dataFile;
-if ~strcmpi(ext, '.csv')
-    csvFile = [tempname, '.csv'];
-    query = 'SELECT minute, floor, on_floor, seats_free, capacity, noise_db, stale FROM snapshots';
-    if system(sprintf('sqlite3 -header -csv "%s" "%s" > "%s"', dataFile, query, csvFile)) ~= 0
-        error('Could not read %s. Run "npm run export:snapshots" to make a CSV instead.', dataFile);
+columns = {'minute', 'floor', 'on_floor', 'seats_free', 'capacity', 'noise_db', 'stale'};
+query = 'SELECT minute, floor, on_floor, seats_free, capacity, noise_db, stale FROM snapshots';
+tbl = [];
+
+if strcmpi(ext, '.csv')
+    tbl = readCsv(dataFile);
+elseif ~ismember(lower(ext), {'.db', '.sqlite', '.sqlite3'})
+    error('Unsupported file type "%s". Use .csv, .db or .sqlite.', ext);
+elseif exist('sqlite', 'file')
+    % SQLite database, read with the Database Toolbox if it is installed.
+    try
+        conn = sqlite(dataFile, 'readonly');
+        tbl = fetch(conn, query);
+        close(conn);
+        if iscell(tbl)
+            tbl = cell2table(tbl, 'VariableNames', columns);
+        end
+    catch err
+        warning('sqlite() failed (%s). Trying the sqlite3 tool instead.', err.message);
+        tbl = [];
     end
 end
 
+if isempty(tbl) && ~strcmpi(ext, '.csv')
+    % SQLite database without the Database Toolbox: use the sqlite3 tool
+    % to copy it to a temporary CSV. Never pass risky characters to the shell.
+    if any(ismember(dataFile, ['"`$;&|', newline, char(13)]))
+        error('The file path has special characters, so it will not be passed to sqlite3: %s', dataFile);
+    end
+    tempCsv = [tempname, '.csv'];
+    if system(sprintf('sqlite3 -header -csv "%s" "%s" > "%s"', dataFile, query, tempCsv)) ~= 0
+        error('Could not read %s. Run "npm run export:snapshots" to make a CSV instead.', dataFile);
+    end
+    tbl = readCsv(tempCsv);
+    delete(tempCsv);
+end
+
+% Make sure every column is there and the numbers are plain doubles.
+tbl.minute = string(tbl.minute);
+for c = 2:length(columns)
+    tbl.(columns{c}) = double(tbl.(columns{c}));
+end
+end
+
+
+function tbl = readCsv(csvFile)
+% Read a CSV file, keeping the "minute" column as text.
 opts = detectImportOptions(csvFile);
 opts = setvartype(opts, 'minute', 'string');
 tbl = readtable(csvFile, opts);
-
-if ~strcmp(csvFile, dataFile)
-    delete(csvFile);
-end
 end
 
 
@@ -272,7 +318,11 @@ if ~isfolder(outputFolder)
     mkdir(outputFolder);
 end
 print(fig, fullfile(outputFolder, [name, '.png']), '-dpng', '-r200');
-print(fig, fullfile(outputFolder, [name, '.svg']), '-dsvg');
+try
+    print(fig, fullfile(outputFolder, [name, '.svg']), '-dsvg');
+catch
+    % Some computers without a screen cannot make SVG files. That is OK.
+end
 if ~showFigures
     close(fig);
 end

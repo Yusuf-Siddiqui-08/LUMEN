@@ -1,17 +1,15 @@
 function dataset = run_lumen_peak_hours(inputPath, showFigures)
-% RUN_LUMEN_PEAK_HOURS End-to-end MATLAB analytics & plotting pipeline for LUMEN.
+% RUN_LUMEN_PEAK_HOURS  Main script for the LUMEN peak hours analysis.
+%
 %   dataset = run_lumen_peak_hours()
 %   dataset = run_lumen_peak_hours(inputPath, showFigures)
 %
-%   1. Reads floor capacities & timezone from server/config/floors.json.
-%   2. Loads snapshot logs from SQLite (lumen.db) or CSV (snapshots.csv /
-%      sample_snapshots.csv) via load_lumen_snapshots.m.
-%   3. Computes typical-weekday (7 AM - 11 PM) hourly occupancy, energetic
-%      sound levels (Leq), 3-hour moving-average trends (movmean), and
-%      traffic-vs-noise linear regression (corrcoef / polyfit).
-%   4. Exports web/src/data/peakHours.json for the React web & phone UI.
-%   5. Generates both MATLAB graphs (Foot Traffic + Noise) for Floors 2..8
-%      plus a 7-floor overview in matlab/output/.
+%   Steps:
+%     1. Read the floor list (seats and time zone) from server/config/floors.json
+%     2. Load the snapshot log (SQLite or CSV)
+%     3. Work out the typical weekday from 7 AM to 11 PM for each floor
+%     4. Save web/src/data/peakHours.json for the website
+%     5. Save the graphs in matlab/output/
 
 if nargin < 1
     inputPath = '';
@@ -20,31 +18,37 @@ if nargin < 2
     showFigures = false;
 end
 
-scriptDir = fileparts(mfilename('fullpath'));
-repoRoot = fileparts(scriptDir);
-addpath(scriptDir);
+% Folders
+matlabFolder = fileparts(mfilename('fullpath'));
+repoFolder = fileparts(matlabFolder);
+addpath(matlabFolder);
 
-configPath = fullfile(repoRoot, 'server', 'config', 'floors.json');
-if ~isfile(configPath)
-    error('LUMEN:MissingConfig', 'Cannot find floors config at %s', configPath);
+% Step 1: floor config
+configFile = fullfile(repoFolder, 'server', 'config', 'floors.json');
+if ~isfile(configFile)
+    error('Cannot find the floors config file: %s', configFile);
 end
-floorsCfg = jsondecode(fileread(configPath));
+floorsCfg = jsondecode(fileread(configFile));
 
-[tbl, meta] = load_lumen_snapshots(repoRoot, char(inputPath));
+% Step 2: load data
+[tbl, meta] = load_lumen_snapshots(repoFolder, char(inputPath));
 fprintf('[LUMEN MATLAB] Loaded %d snapshot rows from %s (%s)\n', ...
     meta.rowCount, meta.sourceFile, meta.sourceKind);
 
-targetHours = 7:23;
-dataset = compute_peak_hours(tbl, floorsCfg, targetHours, meta.sourceKind);
+% Step 3: crunch the numbers
+hours = 7:23;
+dataset = compute_peak_hours(tbl, floorsCfg, hours, meta.sourceKind);
 
-fprintf('\n=== LUMEN Typical-Weekday Summary (%s) ===\n', dataset.pipeline.timezone);
+fprintf('\n=== LUMEN Typical-Weekday Summary (%s) ===\n', dataset.timezone);
 disp(dataset.summaryTable);
 
-jsonOut = fullfile(repoRoot, 'web', 'src', 'data', 'peakHours.json');
-export_peak_hours_json(dataset, jsonOut);
-fprintf('[LUMEN MATLAB] Wrote %s\n', jsonOut);
+% Step 4: save JSON for the website
+jsonFile = fullfile(repoFolder, 'web', 'src', 'data', 'peakHours.json');
+export_peak_hours_json(dataset, jsonFile);
+fprintf('[LUMEN MATLAB] Wrote %s\n', jsonFile);
 
-figDir = fullfile(scriptDir, 'output');
-plot_peak_hours_graphs(dataset, figDir, logical(showFigures));
-fprintf('[LUMEN MATLAB] Generated both peak-hour graphs (PNG + SVG) in %s\n', figDir);
+% Step 5: graphs
+outputFolder = fullfile(matlabFolder, 'output');
+plot_peak_hours_graphs(dataset, outputFolder, showFigures);
+fprintf('[LUMEN MATLAB] Generated both peak-hour graphs (PNG + SVG) in %s\n', outputFolder);
 end

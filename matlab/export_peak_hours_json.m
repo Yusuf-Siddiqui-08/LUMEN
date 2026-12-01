@@ -1,90 +1,91 @@
 function export_peak_hours_json(dataset, jsonPath)
-% EXPORT_PEAK_HOURS_JSON Write LUMEN peakHours.json preserving floor order 8..2.
+% EXPORT_PEAK_HOURS_JSON  Write peakHours.json for the LUMEN website.
+%
 %   export_peak_hours_json(dataset, jsonPath)
 %
-%   Uses MATLAB jsonencode for every array and nested object while ordering
-%   numeric-string keys ("8" down to "2") cleanly without MATLAB struct
-%   field-name coercion.
+%   The file is written one line at a time with fprintf so the floors stay
+%   in the same order as the config (8 down to 2).
 
-arguments
-    dataset struct
-    jsonPath (1, :) char
+% Make the output folder if it does not exist yet.
+outFolder = fileparts(jsonPath);
+if ~isempty(outFolder) && ~isfolder(outFolder)
+    mkdir(outFolder);
 end
-
-outDir = fileparts(jsonPath);
-if ~isempty(outDir) && ~isfolder(outDir)
-    mkdir(outDir);
-end
-
-lines = {};
-lines{end + 1} = '{';
-lines{end + 1} = sprintf('  "source": %s,', jsonencode(char(dataset.source)));
-lines{end + 1} = sprintf('  "description": %s,', jsonencode(char(dataset.description)));
-lines{end + 1} = '  "pipeline": {';
-lines{end + 1} = sprintf('    "engine": %s,', jsonencode(char(dataset.pipeline.engine)));
-lines{end + 1} = sprintf('    "script": %s,', jsonencode(char(dataset.pipeline.script)));
-lines{end + 1} = sprintf('    "timezone": %s,', jsonencode(char(dataset.pipeline.timezone)));
-lines{end + 1} = sprintf('    "sample_count": %d,', round(dataset.pipeline.sample_count));
-lines{end + 1} = sprintf('    "people_method": %s,', jsonencode(char(dataset.pipeline.people_method)));
-lines{end + 1} = sprintf('    "noise_method": %s,', jsonencode(char(dataset.pipeline.noise_method)));
-lines{end + 1} = sprintf('    "trend_method": %s', jsonencode(char(dataset.pipeline.trend_method)));
-lines{end + 1} = '  },';
-lines{end + 1} = sprintf('  "hours": %s,', jsonencode(dataset.hours));
-lines{end + 1} = '  "floors": {';
-
-nFloors = numel(dataset.floorKeys);
-for idx = 1:nFloors
-    key = dataset.floorKeys{idx};
-    entry = dataset.floorEntries{idx};
-    m = entry.matlab;
-
-    if any(~isfinite(entry.people)) || any(~isfinite([ ...
-            m.peak_hour, m.peak_people, m.peak_utilization_pct, ...
-            m.quietest_hour, m.quietest_db, m.loudest_hour, m.loudest_db, ...
-            m.traffic_noise_r2, m.noise_slope_db_per_person]))
-        error('LUMEN:NonFiniteJsonValue', ...
-            'Floor %s contains non-finite values and cannot be encoded as valid JSON.', key);
-    end
-
-    lines{end + 1} = sprintf('    "%s": {', key);
-    lines{end + 1} = sprintf('      "people": %s,', jsonencode(entry.people));
-    lines{end + 1} = sprintf('      "noise_db": %s,', formatOneDecimalJsonArray(entry.noise_db));
-    lines{end + 1} = '      "matlab": {';
-    lines{end + 1} = sprintf('        "trend_people": %s,', formatOneDecimalJsonArray(m.trend_people));
-    lines{end + 1} = sprintf('        "trend_noise_db": %s,', formatOneDecimalJsonArray(m.trend_noise_db));
-    lines{end + 1} = sprintf('        "peak_hour": %d,', round(m.peak_hour));
-    lines{end + 1} = sprintf('        "peak_people": %d,', round(m.peak_people));
-    lines{end + 1} = sprintf('        "peak_utilization_pct": %.1f,', m.peak_utilization_pct);
-    lines{end + 1} = sprintf('        "quietest_hour": %d,', round(m.quietest_hour));
-    lines{end + 1} = sprintf('        "quietest_db": %.1f,', m.quietest_db);
-    lines{end + 1} = sprintf('        "loudest_hour": %d,', round(m.loudest_hour));
-    lines{end + 1} = sprintf('        "loudest_db": %.1f,', m.loudest_db);
-    lines{end + 1} = sprintf('        "traffic_noise_r2": %.3f,', m.traffic_noise_r2);
-    lines{end + 1} = sprintf('        "noise_slope_db_per_person": %.3f', m.noise_slope_db_per_person);
-    lines{end + 1} = '      }';
-
-    if idx < nFloors
-        lines{end + 1} = '    },';
-    else
-        lines{end + 1} = '    }';
-    end
-end
-
-lines{end + 1} = '  }';
-lines{end + 1} = '}';
 
 fid = fopen(jsonPath, 'w', 'n', 'UTF-8');
 if fid == -1
-    error('LUMEN:JsonWriteFailed', 'Could not open %s for writing.', jsonPath);
-end
-cleanupFid = onCleanup(@() fclose(fid));
-fprintf(fid, '%s\n', strjoin(lines, sprintf('\n')));
+    error('Could not open %s for writing.', jsonPath);
 end
 
-function txt = formatOneDecimalJsonArray(vec)
-if any(~isfinite(vec))
-    error('LUMEN:NonFiniteJsonValue', 'Cannot encode non-finite value into peakHours.json.');
+fprintf(fid, '{\n');
+fprintf(fid, '  "source": %s,\n', jsonencode(char(dataset.source)));
+fprintf(fid, '  "description": %s,\n', jsonencode(char(dataset.description)));
+fprintf(fid, '  "pipeline": {\n');
+fprintf(fid, '    "engine": "MATLAB",\n');
+fprintf(fid, '    "script": "matlab/run_lumen_peak_hours.m",\n');
+fprintf(fid, '    "timezone": %s,\n', jsonencode(char(dataset.timezone)));
+fprintf(fid, '    "sample_count": %d,\n', round(dataset.sample_count));
+fprintf(fid, '    "people_method": "hourly weekday mean occupancy clamped to [0, capacity]",\n');
+fprintf(fid, '    "noise_method": "energetic Leq mean 10*log10(mean(10^(dB/10)))",\n');
+fprintf(fid, '    "trend_method": "3-hour centered moving mean via MATLAB movmean(x, 3)"\n');
+fprintf(fid, '  },\n');
+fprintf(fid, '  "hours": %s,\n', numberList(dataset.hours, '%d'));
+fprintf(fid, '  "floors": {\n');
+
+numFloors = length(dataset.floors);
+for i = 1:numFloors
+    fl = dataset.floors(i);
+
+    % JSON cannot hold NaN or Inf, so stop if we find one.
+    allNumbers = [fl.people, fl.noise_db, fl.trend_people, fl.trend_noise_db, ...
+                  fl.peak_hour, fl.peak_people, fl.peak_utilization_pct, ...
+                  fl.quietest_hour, fl.quietest_db, fl.loudest_hour, fl.loudest_db, ...
+                  fl.traffic_noise_r2, fl.noise_slope_db_per_person];
+    if any(isnan(allNumbers)) || any(isinf(allNumbers))
+        fclose(fid);
+        error('Floor %d has NaN or Inf values, so it cannot be saved as JSON.', fl.floor);
+    end
+
+    fprintf(fid, '    "%d": {\n', fl.floor);
+    fprintf(fid, '      "people": %s,\n', numberList(fl.people, '%d'));
+    fprintf(fid, '      "noise_db": %s,\n', numberList(fl.noise_db, '%.1f'));
+    fprintf(fid, '      "matlab": {\n');
+    fprintf(fid, '        "trend_people": %s,\n', numberList(fl.trend_people, '%.1f'));
+    fprintf(fid, '        "trend_noise_db": %s,\n', numberList(fl.trend_noise_db, '%.1f'));
+    fprintf(fid, '        "peak_hour": %d,\n', round(fl.peak_hour));
+    fprintf(fid, '        "peak_people": %d,\n', round(fl.peak_people));
+    fprintf(fid, '        "peak_utilization_pct": %.1f,\n', fl.peak_utilization_pct);
+    fprintf(fid, '        "quietest_hour": %d,\n', round(fl.quietest_hour));
+    fprintf(fid, '        "quietest_db": %.1f,\n', fl.quietest_db);
+    fprintf(fid, '        "loudest_hour": %d,\n', round(fl.loudest_hour));
+    fprintf(fid, '        "loudest_db": %.1f,\n', fl.loudest_db);
+    fprintf(fid, '        "traffic_noise_r2": %.3f,\n', fl.traffic_noise_r2);
+    fprintf(fid, '        "noise_slope_db_per_person": %.3f\n', fl.noise_slope_db_per_person);
+    fprintf(fid, '      }\n');
+
+    % Every floor except the last one needs a comma after it.
+    if i < numFloors
+        fprintf(fid, '    },\n');
+    else
+        fprintf(fid, '    }\n');
+    end
 end
-parts = arrayfun(@(v) sprintf('%.1f', v), vec, 'UniformOutput', false);
-txt = ['[', strjoin(parts, ', '), ']'];
+
+fprintf(fid, '  }\n');
+fprintf(fid, '}\n');
+fclose(fid);
+end
+
+
+function txt = numberList(values, numberFormat)
+% Turn [1 2 3] into the text "[1, 2, 3]".
+% numberFormat is '%d' for whole numbers or '%.1f' for one decimal place.
+txt = '[';
+for i = 1:length(values)
+    txt = [txt, sprintf(numberFormat, values(i))];
+    if i < length(values)
+        txt = [txt, ', '];
+    end
+end
+txt = [txt, ']'];
 end

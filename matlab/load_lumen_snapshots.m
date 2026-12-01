@@ -1,136 +1,139 @@
 function [tbl, meta] = load_lumen_snapshots(repoRoot, inputPath)
-% LOAD_LUMEN_SNAPSHOTS Load logged floor snapshots from SQLite or CSV.
+% LOAD_LUMEN_SNAPSHOTS  Load the floor snapshot log from a SQLite or CSV file.
+%
 %   [tbl, meta] = load_lumen_snapshots(repoRoot)
 %   [tbl, meta] = load_lumen_snapshots(repoRoot, inputPath)
 %
-%   Input discovery order when inputPath is omitted or empty:
-%     1. server/data/lumen.db         (production SQLite sensor log)
-%     2. matlab/snapshots.csv         (exported SQLite CSV log)
-%     3. matlab/sample_snapshots.csv  (included 5-weekday sample sensor log)
+%   If no inputPath is given, look for these files in order:
+%     1. server/data/lumen.db         (real sensor log, SQLite)
+%     2. matlab/snapshots.csv         (real sensor log, exported to CSV)
+%     3. matlab/sample_snapshots.csv  (sample data that comes with the repo)
 
-arguments
-    repoRoot (1, :) char
-    inputPath (1, :) char = ''
+if nargin < 2
+    inputPath = '';
 end
 
+% ---------- Step 1: pick the file to read ----------
 if isempty(inputPath)
-    prodDb = fullfile(repoRoot, 'server', 'data', 'lumen.db');
-    userCsv = fullfile(repoRoot, 'matlab', 'snapshots.csv');
-    sampleCsv = fullfile(repoRoot, 'matlab', 'sample_snapshots.csv');
+    dbFile     = fullfile(repoRoot, 'server', 'data', 'lumen.db');
+    csvFile    = fullfile(repoRoot, 'matlab', 'snapshots.csv');
+    sampleFile = fullfile(repoRoot, 'matlab', 'sample_snapshots.csv');
 
-    if isfile(prodDb)
-        inputPath = prodDb;
+    if isfile(dbFile)
+        inputPath = dbFile;
         sourceKind = 'measured';
-    elseif isfile(userCsv)
-        inputPath = userCsv;
+    elseif isfile(csvFile)
+        inputPath = csvFile;
         sourceKind = 'measured';
-    elseif isfile(sampleCsv)
-        inputPath = sampleCsv;
+    elseif isfile(sampleFile)
+        inputPath = sampleFile;
         sourceKind = 'sample';
     else
-        error('LUMEN:NoSnapshotSource', ...
-            'No snapshot source found. Expected server/data/lumen.db, matlab/snapshots.csv, or matlab/sample_snapshots.csv.');
+        error('No snapshot file found. Expected server/data/lumen.db, matlab/snapshots.csv, or matlab/sample_snapshots.csv.');
     end
 else
     if ~isfile(inputPath)
-        error('LUMEN:MissingInputFile', 'Snapshot file not found: %s', inputPath);
+        error('Snapshot file not found: %s', inputPath);
     end
-    [~, baseName, ~] = fileparts(inputPath);
-    if contains(lower(baseName), 'sample') || contains(lower(baseName), 'sim')
+
+    % A file with "sample" or "sim" in its name is sample data.
+    [~, fileName, ~] = fileparts(inputPath);
+    fileName = lower(fileName);
+    if contains(fileName, 'sample') || contains(fileName, 'sim')
         sourceKind = 'sample';
     else
         sourceKind = 'measured';
     end
 end
 
+% ---------- Step 2: read the file ----------
 [~, ~, ext] = fileparts(inputPath);
 ext = lower(ext);
 
-if ismember(ext, {'.db', '.sqlite', '.sqlite3'})
-    tbl = readSqliteSnapshots(inputPath);
+if strcmp(ext, '.db') || strcmp(ext, '.sqlite') || strcmp(ext, '.sqlite3')
+    tbl = readSqliteFile(inputPath);
 elseif strcmp(ext, '.csv')
-    tbl = readCsvSnapshots(inputPath);
+    tbl = readCsvFile(inputPath);
 else
-    error('LUMEN:UnsupportedFormat', ...
-        'Unsupported snapshot file extension "%s". Use .db/.sqlite or .csv.', ext);
+    error('Unsupported file type "%s". Use .db, .sqlite or .csv.', ext);
 end
 
-requiredCols = {'minute', 'floor', 'on_floor', 'seats_free', 'capacity', 'noise_db', 'stale'};
-missing = setdiff(requiredCols, tbl.Properties.VariableNames);
-if ~isempty(missing)
-    error('LUMEN:InvalidSchema', ...
-        'Snapshot table missing required column(s): %s', strjoin(missing, ', '));
+% ---------- Step 3: make sure every column we need is there ----------
+neededColumns = {'minute', 'floor', 'on_floor', 'seats_free', 'capacity', 'noise_db', 'stale'};
+for i = 1:length(neededColumns)
+    if ~ismember(neededColumns{i}, tbl.Properties.VariableNames)
+        error('Snapshot table is missing the column: %s', neededColumns{i});
+    end
 end
 
-% Normalize types so downstream computation is identical for SQLite and CSV inputs.
+% ---------- Step 4: make the number columns plain numbers ----------
 if ~isdatetime(tbl.minute)
     tbl.minute = string(tbl.minute);
 end
-tbl.floor = double(tbl.floor);
-tbl.on_floor = double(tbl.on_floor);
+tbl.floor      = double(tbl.floor);
+tbl.on_floor   = double(tbl.on_floor);
 tbl.seats_free = double(tbl.seats_free);
-tbl.capacity = double(tbl.capacity);
-tbl.noise_db = double(tbl.noise_db);
-tbl.stale = double(tbl.stale);
+tbl.capacity   = double(tbl.capacity);
+tbl.noise_db   = double(tbl.noise_db);
+tbl.stale      = double(tbl.stale);
 
-meta = struct( ...
-    'sourceKind', sourceKind, ...
-    'sourceFile', inputPath, ...
-    'rowCount', height(tbl) ...
-);
+meta.sourceKind = sourceKind;
+meta.sourceFile = inputPath;
+meta.rowCount   = height(tbl);
 end
 
-function tbl = readCsvSnapshots(csvPath)
+
+function tbl = readCsvFile(csvPath)
+% Read a CSV file. Keep the "minute" column as text.
 opts = detectImportOptions(csvPath, 'TextType', 'string');
-if any(strcmp(opts.VariableNames, 'minute'))
+if ismember('minute', opts.VariableNames)
     opts = setvartype(opts, 'minute', 'string');
 end
 tbl = readtable(csvPath, opts);
 end
 
-function tbl = readSqliteSnapshots(dbPath)
-sqlQuery = ['SELECT minute, floor, on_floor, seats_free, capacity, noise_db, stale ', ...
-            'FROM snapshots ORDER BY minute ASC, floor DESC'];
 
-% Prefer MATLAB Database Toolbox sqlite() when installed.
-if ~isempty(which('sqlite'))
+function tbl = readSqliteFile(dbPath)
+% Read the "snapshots" table from a SQLite database file.
+columnNames = {'minute', 'floor', 'on_floor', 'seats_free', 'capacity', 'noise_db', 'stale'};
+query = 'SELECT minute, floor, on_floor, seats_free, capacity, noise_db, stale FROM snapshots ORDER BY minute ASC, floor DESC';
+
+% Option A: use the Database Toolbox sqlite() function if it is installed.
+if exist('sqlite', 'file')
     try
         conn = sqlite(dbPath, 'readonly');
-        cleanupConn = onCleanup(@() close(conn));
-        raw = fetch(conn, sqlQuery);
-        if iscell(raw)
-            tbl = cell2table(raw, 'VariableNames', ...
-                {'minute', 'floor', 'on_floor', 'seats_free', 'capacity', 'noise_db', 'stale'});
+        data = fetch(conn, query);
+        close(conn);
+        if iscell(data)
+            tbl = cell2table(data, 'VariableNames', columnNames);
         else
-            tbl = raw;
+            tbl = data;
         end
         return;
-    catch ME
-        warning('LUMEN:DatabaseToolboxFallback', ...
-            'MATLAB sqlite() read failed (%s). Falling back to sqlite3 CLI.', ME.message);
+    catch err
+        warning('sqlite() failed (%s). Trying the sqlite3 command line tool instead.', err.message);
     end
 end
 
-% Fallback for MATLAB / MATLAB Online without Database Toolbox: sqlite3 CLI -> temp CSV.
-if ~isempty(regexp(dbPath, '["`$;&|\r\n]', 'once'))
-    error('LUMEN:UnsafeSqlitePath', ...
-        'Refusing to pass path with shell metacharacters to sqlite3 CLI: %s', dbPath);
-end
-tmpCsv = [tempname, '.csv'];
-cleanupFile = onCleanup(@() deleteIfExists(tmpCsv));
-cmd = sprintf('sqlite3 -header -csv "%s" "%s;" > "%s"', dbPath, sqlQuery, tmpCsv);
-[status, cmdOut] = system(cmd);
-if status ~= 0 || ~isfile(tmpCsv)
-    error('LUMEN:SqliteReadFailed', ...
-        ['Failed to read %s (Database Toolbox sqlite() unavailable and sqlite3 CLI exited with %d: %s). ', ...
-         'Export CSV first with "npm run export:snapshots".'], ...
-        dbPath, status, strtrim(cmdOut));
-end
-tbl = readCsvSnapshots(tmpCsv);
+% Option B: use the sqlite3 command line tool to save a temporary CSV file.
+% Do not pass paths with special shell characters to the command line.
+badChars = '"`$;&|';
+if any(ismember(dbPath, badChars)) || contains(dbPath, newline) || contains(dbPath, char(13))
+    error('The database path has special characters, so it will not be passed to sqlite3: %s', dbPath);
 end
 
-function deleteIfExists(filePath)
-if isfile(filePath)
-    delete(filePath);
+tempCsv = [tempname, '.csv'];
+command = sprintf('sqlite3 -header -csv "%s" "%s;" > "%s"', dbPath, query, tempCsv);
+[status, output] = system(command);
+
+if status ~= 0 || ~isfile(tempCsv)
+    if isfile(tempCsv)
+        delete(tempCsv);
+    end
+    error(['Could not read %s (no Database Toolbox, and sqlite3 exited with %d: %s). ', ...
+           'Export a CSV first with "npm run export:snapshots".'], dbPath, status, strtrim(output));
 end
+
+tbl = readCsvFile(tempCsv);
+delete(tempCsv);
 end

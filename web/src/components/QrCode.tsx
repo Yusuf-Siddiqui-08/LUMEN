@@ -4,6 +4,8 @@ import { useMemo } from 'react';
 /** A real, scannable QR code drawn as one SVG path (quiet zone of 1 module, like the prototype). */
 export function QrCode({ text, size, color = '#0A2150' }: { text: string; size: number; color?: string }) {
   const { path, n } = useMemo(() => {
+    // Level M: about 15% of codewords can be recovered.
+    // [S32] Seagull Scientific, "Error correction (QR Code)," BarTender help, n.d. (levels from ISO/IEC 18004:2015).
     const qr = QRCode.create(text, { errorCorrectionLevel: 'M' });
     const count = qr.modules.size;
     let d = '';

@@ -7,7 +7,11 @@
  */
 import { QUIET_MAX_DB, SOCIAL_MIN_DB } from './noiseBands';
 
-/** 1D Kalman filter. Matches kalman1d(z, Q, R) in the MATLAB file line for line. */
+/**
+ * 1D Kalman filter. Matches kalman1d(z, Q, R) in the MATLAB file line for line.
+ * [S6] R. E. Kalman, "A new approach to linear filtering and prediction problems," 1960.
+ * [S7] G. Welch and G. Bishop, "An introduction to the Kalman filter," 2006.
+ */
 export function kalman1d(z: readonly number[], Q: number, R: number): number[] {
   const est = new Array<number>(z.length);
   if (z.length === 0) return est;
@@ -23,7 +27,10 @@ export function kalman1d(z: readonly number[], Q: number, R: number): number[] {
   return est;
 }
 
-/** Gain the filter settles to: solves P = (P + Q)R / (P + Q + R). */
+/**
+ * Gain the filter settles to: solves P = (P + Q)R / (P + Q + R).
+ * [S6] R. E. Kalman, 1960; [S7] G. Welch and G. Bishop, "An introduction to the Kalman filter," 2006.
+ */
 export function steadyStateGain(Q: number, R: number): number {
   const pPrior = (Q + Math.sqrt(Q * Q + 4 * Q * R)) / 2;
   return pPrior / (pPrior + R);
@@ -60,7 +67,11 @@ export function timeTo90(Q: number, R: number, dt = 10): number | null {
   return null;
 }
 
-/** Small seeded generator (mulberry32) plus Box-Muller, so every visitor sees the same stream. */
+/**
+ * Small seeded generator (mulberry32) plus Box-Muller, so every visitor sees the same stream.
+ * Box-Muller: [S23] G. E. P. Box and M. E. Muller, "A note on the generation of random normal
+ * deviates," 1958. mulberry32 has no formal published source.
+ */
 export function seededNormal(seed: number): () => number {
   let a = seed >>> 0;
   const uniform = () => {

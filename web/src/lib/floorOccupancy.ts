@@ -59,6 +59,11 @@ export const SMALL_TABLE_MAX_SEATS = 2;
 /** Larger tables count as occupied at this share of their seats (50%). Design choice. Validated by the one-hour headcount comparison at the 11:00 to 14:00 peak. */
 export const TABLE_OCCUPIED_FRACTION = 0.5;
 
+/**
+ * 32-bit FNV-1a (offset basis 0x811c9dc5, prime 0x01000193), so the seat fill order is the
+ * same on every screen. [S24] L. Noll, K. Vo, D. Eastlake 3rd, and T. Hansen,
+ * "The FNV non-cryptographic hash algorithm," RFC 9923, 2026.
+ */
 function hashStr(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {

@@ -83,6 +83,8 @@ export function startSnapshots(store: LumenStore, path: string | null, log = con
     stale      INTEGER NOT NULL,
     PRIMARY KEY (minute, floor)
   )`);
+  // One row per (minute, floor): a second write in the same minute replaces the first.
+  // [S31] SQLite, "The ON CONFLICT clause," n.d.
   const insert = db.prepare(
     'INSERT OR REPLACE INTO snapshots (minute, floor, on_floor, seats_free, capacity, noise_db, stale) VALUES (?, ?, ?, ?, ?, ?, ?)',
   );

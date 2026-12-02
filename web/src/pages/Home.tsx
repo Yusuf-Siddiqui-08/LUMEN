@@ -60,6 +60,8 @@ const card: CSSProperties = {
   borderRadius: 14,
 };
 
+// Buttons and links are at least 44 px tall: [S33] W3C, "Understanding SC 2.5.5: Target size
+// (Level AAA)," Understanding WCAG 2.1, n.d. Inline [n] citation links are exempt.
 const navLink: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',

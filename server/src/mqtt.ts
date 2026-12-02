@@ -30,6 +30,8 @@ function redact(url: string): string {
  * Subscribe to every LUMEN topic for the site and feed messages into ingest.
  * The server announces itself on lumen/{site}/server/status with an "offline" last will,
  * the same pattern the floor hubs use on lumen/{site}/f{n}/hub/status.
+ * Last will, retained status messages and QoS 1 (at least once):
+ * [S16] A. Banks, E. Briggs, K. Borgendale, and R. Gupta, Eds., "MQTT Version 5.0," OASIS Standard, 2019.
  */
 export function startMqtt(url: string, siteCode: string, ingest: Ingest, env: NodeJS.ProcessEnv = process.env): MqttLink {
   const status: MqttStatus = { configured: true, connected: false, url: redact(url), messages: 0, last_error: null };

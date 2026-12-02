@@ -17,6 +17,8 @@ import { DataFlowDiagram, EnergyVisual, KalmanPicture } from './MathVisuals';
 
 /* ---------- shared styles (same look as the hardware page) ---------- */
 
+// Buttons and links are at least 44 px tall: [S33] W3C, "Understanding SC 2.5.5: Target size
+// (Level AAA)," Understanding WCAG 2.1, n.d. Inline [n] citation links are exempt.
 const navLink = {
   display: 'inline-flex',
   alignItems: 'center',

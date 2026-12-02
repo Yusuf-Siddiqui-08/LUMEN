@@ -12,8 +12,12 @@
  * "carried" keeps people counted before a node reboot (its totals restart at 0).
  */
 
+// Wraparound comparison of sequence numbers: [S13] R. Elz and R. Bush, "Serial number arithmetic," RFC 1982, 1996.
 export const SEQ_MOD = 65536; // BLE adverts carry a 2-byte sequence number
-/** A sequence number at most this far behind the last one is a late (out-of-order) copy. */
+/**
+ * A sequence number at most this far behind the last one is a late (out-of-order) copy.
+ * A 64-wide window, as in [S14] S. Kent, "IP Encapsulating Security Payload (ESP)," RFC 4303, 2005.
+ */
 export const REORDER_WINDOW = 64;
 
 export type SeqVerdict = 'first' | 'newer' | 'duplicate' | 'older' | 'restart';
@@ -21,6 +25,7 @@ export type SeqVerdict = 'first' | 'newer' | 'duplicate' | 'older' | 'restart';
 /**
  * Compare an incoming sequence number with the last accepted one, with 16-bit wraparound.
  * A number far behind the last one means the node restarted its counter (reboot).
+ * [S13] R. Elz and R. Bush, "Serial number arithmetic," RFC 1982, 1996.
  */
 export function compareSeq(last: number | null, seq: number): SeqVerdict {
   if (last === null) return 'first';
@@ -89,6 +94,10 @@ export class GateCounter {
     this.node = node;
   }
 
+  /**
+   * Running totals with a reset baseline, and a reboot (totals going down) treated as a
+   * counter reset: [S12] InfluxData, "Work with Prometheus counters," Flux documentation, n.d.
+   */
   apply(msg: GateMessage, now: number): GateResult {
     const verdict = compareSeq(this.lastSeq, msg.seq);
     if (verdict === 'duplicate') return 'duplicate';
@@ -124,7 +133,10 @@ export class GateCounter {
     return result;
   }
 
-  /** People this gate has let onto the floor since the last reset (can be negative). */
+  /**
+   * People this gate has let onto the floor since the last reset (can be negative).
+   * net = carried + (in - base_in) - (out - base_out). [S12] InfluxData, "Work with Prometheus counters," n.d.
+   */
   net(): number {
     if (!this.hasData) return this.carried;
     return this.carried + (this.inTotal - this.baseIn) - (this.outTotal - this.baseOut);
@@ -195,6 +207,7 @@ export class MicReading {
   }
 }
 
+/** [S15] NIST/SEMATECH, "1.3.5.1 Measures of location," e-Handbook of Statistical Methods, n.d. */
 export function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const s = [...values].sort((a, b) => a - b);
@@ -202,7 +215,10 @@ export function median(values: number[]): number | null {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-/** Floor noise = median of the latest Leq from each mic heard within maxAgeMs. */
+/**
+ * Floor noise = median of the latest Leq from each mic heard within maxAgeMs. The median keeps one
+ * odd mic from pulling the floor's number. [S15] NIST/SEMATECH, "1.3.5.1 Measures of location," n.d.
+ */
 export function floorNoise(mics: MicReading[], now: number, maxAgeMs: number): number | null {
   const fresh = mics
     .filter((m) => m.leqDb !== null && m.lastSeen !== null && now - m.lastSeen <= maxAgeMs)
@@ -220,7 +236,11 @@ export function seatsFree(capacity: number, people: number): number {
 
 export type StaleReason = 'no_data' | 'silent' | 'hub_offline' | null;
 
-/** A floor is stale if nothing (message or heartbeat) arrived for staleAfterMs, or its hub said "offline". */
+/**
+ * A floor is stale if nothing (message or heartbeat) arrived for staleAfterMs, or its hub said "offline".
+ * hub_offline comes from the hub's MQTT last will: [S16] A. Banks et al., Eds., "MQTT Version 5.0," OASIS, 2019.
+ * staleAfterMs (120 s by default) is a design choice.
+ */
 export function staleState(
   lastMessageAt: number | null,
   hubOnline: boolean | null,

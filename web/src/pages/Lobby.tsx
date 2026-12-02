@@ -6,7 +6,12 @@ import { useFloors } from '../lib/floors';
 import { useDocumentTitle, useNow } from '../lib/hooks';
 import { EMPTY, fmtClock, GOLD, GREEN, lastUpdatedText, litSegments, MONO, RED, RED_TEXT, seatColor, STALE } from '../lib/logic';
 
-/** Portrait elevator-lobby display, designed at 540 x 960 and scaled to fit any portrait screen. */
+/**
+ * Portrait elevator-lobby display, designed at 540 x 960 and scaled to fit any portrait screen.
+ * Kiosk: nobody can click here, so no reference list. Sources live in code comments instead:
+ * seat colours use FILLING_UP_SEATS in lib/logic.ts (design choice, see the README's Design
+ * parameters table); the QR code's error-correction level is cited in components/QrCode.tsx.
+ */
 export default function Lobby() {
   useDocumentTitle('LUMEN lobby elevator display');
   const live = useFloors(5000);

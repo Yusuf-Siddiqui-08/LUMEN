@@ -8,6 +8,8 @@ import Lobby from './pages/Lobby';
 
 // The hardware page is long and static: load it only when someone opens it.
 const Hardware = lazy(() => import('./pages/hardware/Hardware'));
+// Same for the data + math explainer (MATLAB pipeline and Kalman filter).
+const DataMath = lazy(() => import('./pages/data/DataMath'));
 
 /** New page: start at the top, or at the #section in the URL once it has rendered. */
 function ScrollManager() {
@@ -63,6 +65,14 @@ export default function App() {
           element={
             <Suspense fallback={<div className="grid-bg" />}>
               <Hardware />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/data"
+          element={
+            <Suspense fallback={<div className="grid-bg" />}>
+              <DataMath />
             </Suspense>
           }
         />

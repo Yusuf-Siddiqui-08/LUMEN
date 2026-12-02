@@ -34,6 +34,9 @@ export default function Hardware() {
             <Link className="nav-link" to="/" style={{ ...navLink, color: '#FFFFFF' }}>
               Live floors
             </Link>
+            <Link className="nav-link" to="/data" style={{ ...navLink, color: '#FFFFFF' }}>
+              How it works: Data + math
+            </Link>
             <a href="#top" aria-current="page" style={{ ...navLink, color: '#0B1B3A', background: '#F4B601' }}>
               How it works: Hardware
             </a>

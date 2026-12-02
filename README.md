@@ -15,7 +15,8 @@ environment variable.
   Seats free = floor capacity minus the people on it.
 - **Noise per floor.** Decibel-only microphones report one loudness number (Leq) every 10 s. No audio is kept.
 - **The same data in four places:** the website (`/`), a phone view (`/phone`), the elevator lobby screen
-  (`/lobby`) and a screen on each floor (`/floor/7`). There is also a hardware explainer (`/hardware`).
+  (`/lobby`) and a screen on each floor (`/floor/7`). There are also two explainers: hardware (`/hardware`) and
+  data + math (`/data`), which walks through the MATLAB pipeline and the Kalman filter.
 - **Honest about gaps.** If a floor stops reporting for 2 minutes, every screen greys it out and says
   "Last updated N min ago". Zone percentages are estimates (door counters cannot see zones) and are
   marked `estimated: true` in the API and "estimated" on screen. While `SIMULATE=1` is on, every screen
@@ -59,8 +60,8 @@ lumen-site/
 ├── web/                    Vite + React + TypeScript + React Router
 │   ├── src/components/     floor plan, peak-hour charts, QR code, kiosk frame
 │   ├── src/data/           MATLAB-generated typical-weekday data (peakHours.json)
-│   ├── src/pages/          Home, hardware/, Lobby, FloorScreen, Phone
-│   ├── src/lib/            logic (recommendation rule etc.), peak-hour helpers, live data hook
+│   ├── src/pages/          Home, hardware/, data/ (MATLAB + Kalman explainer), Lobby, FloorScreen, Phone
+│   ├── src/lib/            logic (recommendation rule etc.), peak-hour helpers, Kalman port, live data hook
 │   └── test/
 └── screenshots/
 ```
@@ -180,6 +181,37 @@ To export live SQLite snapshots to CSV for MATLAB Online or installs without Dat
 ```
 
 Each floor entry has 17 whole-number occupancy values (`people`), 17 one-decimal energetic $L_{\text{eq}}$ decibel values (`noise_db`), and the MATLAB `movmean`/regression summary matching the 17 hours in `hours`.
+
+### Kalman filter for the live noise reading
+
+Section 5 of the same MATLAB file tests a one-dimensional Kalman filter that would smooth the 10-second noise readings, so a floor's Quiet / Low chatter / Social label stops flickering. It builds a simulated 10 s stream for floor 7 from its hourly $L_{\text{eq}}$, adds 3 dB of noise, tries 25 values of the process noise `Q` and keeps the one with the lowest RMS error. It saves `matlab/output/floor_7_kalman_noise` and does **not** change `peakHours.json`. The live screens still show the median of each floor's mics. The filter is meant to go live once the mics are installed and their real spread is measured. See [`matlab/README.md`](matlab/README.md) and the `/data` page for the math.
+
+### How the MATLAB output reaches the React front end
+
+There is no server call and no upload step. MATLAB writes a file into the web app's source folder and Vite bundles it into the JavaScript at build time.
+
+```
+server/data/lumen.db ─┐
+matlab/snapshots.csv ─┼─► matlab/run_lumen_peak_hours.m ──► web/src/data/peakHours.json ──► web/src/lib/peakHours.ts ──► PeakHoursCharts.tsx
+sample_snapshots.csv ─┘          (MATLAB)                     (committed to git)          (import + types)        (React charts on / and /phone)
+```
+
+1. **MATLAB writes the JSON.** Section 3 of `matlab/run_lumen_peak_hours.m` builds a struct (`result.source`, `result.pipeline`, `result.hours`, `result.floors`), then calls `jsonencode(result, 'PrettyPrint', true)` and writes it to `web/src/data/peakHours.json`. The path is worked out from the script's own location (`mfilename('fullpath')`), so it lands in the right place wherever the repo is cloned. `result.floors` is a `containers.Map` keyed `"2"` to `"8"`, which `jsonencode` turns into a JSON object keyed by floor number.
+2. **The JSON is committed.** `peakHours.json` is a normal source file in git, so the site builds without MATLAB installed. Re-running MATLAB just overwrites it, and `git diff` shows what changed.
+3. **TypeScript imports it.** `web/src/lib/peakHours.ts` does `import peakData from '../data/peakHours.json'` (allowed by `"resolveJsonModule": true` in `web/tsconfig.json`) and gives it types (`PeakHoursDataset`, `FloorPeakData`, `FloorMatlabAnalytics`). If MATLAB ever writes a field with the wrong shape, `npm run build` fails at the type check instead of shipping a broken chart.
+4. **Vite bundles it.** On `npm run build` (or live in `npm run dev`), Vite inlines the JSON into the JavaScript bundle. The browser never fetches it separately, so the charts still work when the API is down.
+5. **React draws it.** `PeakHoursCharts.tsx` calls `peakFor(floor)` for the selected floor and draws the foot traffic chart from `people` + `matlab.trend_people` and the noise chart from `noise_db` + `matlab.trend_noise_db`. The `source` field picks the label (`sample (MATLAB)` or `MATLAB measured`). If `trend_*` is missing, `movingMean3()` recomputes MATLAB's `movmean(x, 3)` in TypeScript so the chart never breaks.
+6. **Tests check the hand-off.** `web/test/peakHours.test.ts` re-reads `matlab/sample_snapshots.csv`, recomputes the hourly means and $L_{\text{eq}}$ in TypeScript and checks they match the JSON, so a mistake in either side is caught by `npm test`. These tests expect the sample data. After exporting measured data, update them to match.
+
+To refresh the charts with new data:
+
+```bash
+npm run export:snapshots                                   # only needed without Database Toolbox / sqlite3
+matlab -batch "run('matlab/run_lumen_peak_hours.m')"       # rewrites web/src/data/peakHours.json
+npm run build                                              # or just keep npm run dev running: Vite hot-reloads the JSON
+```
+
+Section 5 (the Kalman test) only writes graphs to `matlab/output/`. It is not part of this hand-off. The `/data` page re-runs the same filter in the browser (`web/src/lib/kalman.ts`) from the floor 7 numbers in `peakHours.json` to show how it behaves.
 
 ## MQTT reference
 

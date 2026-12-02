@@ -126,6 +126,9 @@ export default function Home() {
             <Link className="nav-link" to="/hardware" style={{ ...navLink, border: '1px solid rgba(117,173,234,0.35)' }}>
               How it works: Hardware
             </Link>
+            <Link className="nav-link" to="/data" style={{ ...navLink, border: '1px solid rgba(117,173,234,0.35)' }}>
+              How it works: Data + math
+            </Link>
           </nav>
           <div className="header-meta" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16 }}>
             <span style={label(12)}>STUDENT LEARNING CENTRE</span>
@@ -359,6 +362,21 @@ export default function Home() {
                 </div>
 
                 <PeakHoursCharts floor={selected.n} seats={selected.cap} compact={isPhone} theme={theme} />
+                <Link
+                  to="/data"
+                  style={{
+                    alignSelf: 'flex-start',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    minHeight: 44,
+                    fontSize: 14,
+                    fontWeight: 700,
+                    color: '#FFFFFF',
+                    textShadow: theme.textShadow,
+                  }}
+                >
+                  How these charts are computed (MATLAB math + Kalman filter) →
+                </Link>
 
                 <FloorPlan floor={selected.n} liveFloor={selected} compact={isPhone} theme={theme} />
               </div>

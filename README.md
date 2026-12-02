@@ -144,6 +144,29 @@ noise_db   = median of the floor's mics' latest leq_db
 - **Recommendation** (web): the closest floor (lowest number) with at least 15 free seats, otherwise the
   matching floor with the most free seats. Stale floors are never recommended.
 
+## Design parameters
+
+These numbers are team decisions (design choices), not values taken from an outside source. Each web value lives
+in one named constant, so tests and screens cannot drift apart. The values are listed here so the validation tests
+can confirm or retune them.
+
+| Parameter | Value | Where in code | Why it was chosen | How it will be validated |
+| --- | --- | --- | --- | --- |
+| Plenty of room | 15 free seats | `PLENTY_OF_ROOM_SEATS` in `web/src/lib/logic.ts` (`pickFor`, `recommend`) | Carried over from the prototype. 15 is 25% to 50% of a floor's seats (30 to 62), so the pick should still have room when you get there | Watching recommendations at the 11:00 to 14:00 peak |
+| Filling up | under 10 free seats | `FILLING_UP_SEATS` in `web/src/lib/logic.ts` (`seatColor`, `statusWord`) | Carried over from the prototype. Warns (gold) before a floor is full (red) | Watching recommendations at the 11:00 to 14:00 peak |
+| Zone status | 50% Moderate, 75% Busy, 100% Full | `ZONE_MODERATE_PCT`, `ZONE_BUSY_PCT`, `ZONE_FULL_PCT` in `web/src/lib/logic.ts` (`zoneStatus`) | Half and three quarters are easy steps to read at a glance | One-hour headcount comparison at the 11:00 to 14:00 peak |
+| Table occupied | 1 person (1 or 2 seats), else 50% of seats | `SMALL_TABLE_MAX_SEATS`, `TABLE_OCCUPIED_FRACTION` in `web/src/lib/floorOccupancy.ts` | A small desk is taken by one person; a bigger table looks taken once half its seats are used | One-hour headcount comparison at the 11:00 to 14:00 peak |
+| Room occupied | 1 person (up to 12 seats), else 35% of seats | `SMALL_ROOM_MAX_SEATS`, `ROOM_OCCUPIED_FRACTION` in `web/src/lib/floorOccupancy.ts` | A study room is used by one group at a time; a large hall only looks busy once about a third full | One-hour headcount comparison at the 11:00 to 14:00 peak |
+| Noise meter bars | lit = round((dB − 30) / 4), clamped 1 to 10 | `NOISE_METER_BASE_DB`, `NOISE_METER_DB_PER_BAR`, `NOISE_METER_BARS` in `web/src/lib/logic.ts` (`noiseMeter`) | Spreads 30 to 70 dB over 10 bars. Display only: the colour follows the 45 and 60 dB bands | Unit tests in `web/test/logic.test.ts` (no field test, it changes no decision) |
+| Beam debounce | ignore breaks under 40 ms | Gate firmware (shown on `/hardware`; not in this repo) | Shorter than the roughly 90 ms between the two beams at walking speed, so real crossings survive | Walk-through test: 50 walk-throughs each way, fast and slow, with bags |
+| Crossing timeout | 2 s | Gate firmware (shown on `/hardware`) | A walk-through takes well under a second, so 2 s leaves room for slow walkers | Walk-through test: 50 walk-throughs each way, fast and slow, with bags |
+| Doorway blocked flag | both beams blocked 10 s | Gate firmware (shown on `/hardware`) | Long enough that only someone standing in the doorway trips it | Walk-through test: 50 walk-throughs each way, fast and slow, with bags |
+| Laser self-test | every 10 min, lasers off 50 ms | Gate firmware (shown on `/hardware`) | Finds a dead receiver within minutes without getting in the way of counts | Walk-through test: 50 walk-throughs each way, fast and slow, with bags |
+| Beam height | 1.0 m (hip height) | Install plan on `/hardware` | Catches the torso, stays below eye level | Walk-through test: 50 walk-throughs each way, fast and slow, with bags |
+| Nightly reset | 03:00 America/Toronto | `nightly_reset_hour` in `server/config/floors.json` (env `RESET_HOUR`) | The SLC's quietest hour, so small misses never pile up day after day | Server tests (reset timing across daylight saving) and the one-hour headcount comparison for drift |
+| Stale timeout | 120 s | `stale_after_s` in `server/config/floors.json` (env `STALE_AFTER_S`) | Four missed 30 s hub heartbeats | Server stale tests and the `SIM_SILENT_FLOORS` demo |
+| Zone estimate | linear: zone % = estimate_pct × floor % / zones_at_occupancy_pct, capped 0 to 100 | `estimateZones()` in `server/src/occupancy.ts` | Door counters cannot see zones; a straight line is the simplest estimate from one number | One-hour headcount comparison at the 11:00 to 14:00 peak |
+
 ## Peak hours data (MATLAB pipeline)
 
 `web/src/data/peakHours.json` holds typical-weekday hourly foot traffic and noise levels from 7 AM to 11 PM for floors 2 to 8, plus 3-hour moving-average trends and occupancy-vs-noise regression stats. It powers both charts under the floor detail view on `/` and `/phone`, and is clearly labelled on screen as `"Typical weekday · sample (MATLAB)"` (or `"Typical weekday · MATLAB measured"` once live logs are processed).

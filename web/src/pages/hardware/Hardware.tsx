@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { CitationScope, References } from '../../components/Citations';
 import { Wordmark } from '../../components/Logo';
 import { useDocumentTitle } from '../../lib/hooks';
 import { MONO } from '../../lib/logic';
@@ -58,7 +59,10 @@ export default function Hardware() {
         </header>
 
         <main>
-          <HardwareContent />
+          <CitationScope>
+            <HardwareContent />
+            <References />
+          </CitationScope>
         </main>
 
         <footer

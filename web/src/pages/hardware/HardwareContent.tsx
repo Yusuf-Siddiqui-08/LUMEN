@@ -1,7 +1,11 @@
 // Generated from the LUMEN prototype (Hardware.dc.html) by a one-off converter,
 // then kept as normal source. Edit freely.
 import { Link } from 'react-router-dom';
+import { Cite } from '../../components/Citations';
 import GateSimulator from './GateSimulator';
+
+/** Small muted note used to label team decisions on this page. */
+const designNote = { color: "#9FB3DA", fontStyle: "italic" } as const;
 
 export default function HardwareContent() {
   return (
@@ -91,10 +95,12 @@ export default function HardwareContent() {
             </span>
             <span style={{fontSize: "16px", lineHeight: "1.6"}}>
               {"MQTT broker receives every message"}
+              <Cite k="S16" />
               <br />
               {"LUMEN backend turns counts into seats free"}
               <br />
               {"Database keeps one snapshot a minute"}
+              <Cite k="S31" />
             </span>
           </div>
           <span aria-hidden="true" style={{alignSelf: "center", fontSize: "34px", fontWeight: "900", color: "#75ADEA"}}>
@@ -124,7 +130,11 @@ export default function HardwareContent() {
               {"Two beams tell us which way you walked."}
             </h2>
             <p style={{margin: "0", fontSize: "1.0625rem", lineHeight: "1.6", color: "#C9D6EE"}}>
-              {"One beam can only say \"someone passed.\" Two beams 12 cm apart, across the doorway at hip height, say which way. If the hallway beam (A) breaks first and the floor beam (B) clears last, you walked in. The reverse means you walked out. Each count is a running total, so the floor's occupancy is simply ins minus outs."}
+              {"One beam can only say \"someone passed.\" Two beams 12 cm apart, across the doorway at hip height, say which way"}
+              <Cite k="S8" />
+              {". If the hallway beam (A) breaks first and the floor beam (B) clears last, you walked in. The reverse means you walked out"}
+              <Cite k="S8" />
+              {". Each count is a running total, so the floor's occupancy is simply ins minus outs."}
             </p>
           </div>
           <figure style={{flex: "1 1 400px", minWidth: "0", margin: "0", display: "flex", flexDirection: "column", gap: "8px"}}>
@@ -232,7 +242,8 @@ export default function HardwareContent() {
               </text>
             </svg>
             <figcaption style={{fontSize: "14px", lineHeight: "1.5", color: "#C9D6EE"}}>
-              {"Hip height (1.0 m) catches the torso of almost everyone, stays well below eye level, and ignores most swinging hands. Nothing touches the floor."}
+              {"Hip height (1.0 m) catches the torso of almost everyone, stays well below eye level, and ignores most swinging hands. Nothing touches the floor. "}
+              <span style={designNote}>{"1.0 m is a design choice, checked in the walk-through test."}</span>
             </figcaption>
           </figure>
         </div>
@@ -460,7 +471,10 @@ export default function HardwareContent() {
                   {"40 ms"}
                 </span>
                 <span style={{fontSize: "15px", lineHeight: "1.5"}}>
-                  {"Ignore breaks shorter than this. A swinging hand or bag strap is not a person."}
+                  {"Ignore breaks shorter than this, the usual software debounce for a noisy input"}
+                  <Cite k="S9" />
+                  {". A swinging hand or bag strap is not a person. "}
+                  <span style={designNote}>{"40 ms is a design choice tuned in the walk-through test."}</span>
                 </span>
               </li>
               <li style={{display: "flex", gap: "12px"}}>
@@ -468,7 +482,8 @@ export default function HardwareContent() {
                   {"2 s"}
                 </span>
                 <span style={{fontSize: "15px", lineHeight: "1.5"}}>
-                  {"A crossing must finish in this time, or it is dropped and the gate waits for both beams to clear."}
+                  {"A crossing must finish in this time, or it is dropped and the gate waits for both beams to clear. "}
+                  <span style={designNote}>{"Design choice, tuned in the walk-through test."}</span>
                 </span>
               </li>
               <li style={{display: "flex", gap: "12px"}}>
@@ -476,7 +491,8 @@ export default function HardwareContent() {
                   {"10 s"}
                 </span>
                 <span style={{fontSize: "15px", lineHeight: "1.5"}}>
-                  {"Both beams blocked this long means someone is standing in the doorway: flag it, count nothing."}
+                  {"Both beams blocked this long means someone is standing in the doorway: flag it, count nothing. "}
+                  <span style={designNote}>{"Design choice."}</span>
                 </span>
               </li>
               <li style={{display: "flex", gap: "12px"}}>
@@ -484,7 +500,8 @@ export default function HardwareContent() {
                   {"60 s"}
                 </span>
                 <span style={{fontSize: "15px", lineHeight: "1.5"}}>
-                  {"One beam dark this long means it is knocked out of line: red LED on, fault sent to the dashboard."}
+                  {"One beam dark this long means it is knocked out of line: red LED on, fault sent to the dashboard. "}
+                  <span style={designNote}>{"Design choice."}</span>
                 </span>
               </li>
               <li style={{display: "flex", gap: "12px"}}>
@@ -492,7 +509,8 @@ export default function HardwareContent() {
                   {"Self-test"}
                 </span>
                 <span style={{fontSize: "15px", lineHeight: "1.5"}}>
-                  {"Every 10 minutes the node switches its lasers off for 50 ms and checks both receivers go dark."}
+                  {"Every 10 minutes the node switches its lasers off for 50 ms and checks both receivers go dark. "}
+                  <span style={designNote}>{"Design choice."}</span>
                 </span>
               </li>
             </ul>
@@ -514,7 +532,11 @@ export default function HardwareContent() {
             {"Everything runs on one 5 V USB plug."}
           </h2>
           <p style={{margin: "0", fontSize: "1.0625rem", lineHeight: "1.6", color: "#C9D6EE"}}>
-            {"The receivers are 5 V modules, but ESP32 pins only take 3.3 V, so each signal goes through a two-resistor divider. One transistor lets the ESP32 switch both lasers for the self-test and at night. All grounds are shared."}
+            {"The receivers are 5 V modules, but ESP32 pins only take 3.3 V"}
+            <Cite k="S25" />
+            {", so each signal goes through a two-resistor divider"}
+            <Cite k="S26" />
+            {". One transistor lets the ESP32 switch both lasers for the self-test and at night. All grounds are shared."}
           </p>
         </div>
         <div tabIndex={0} style={{overflowX: "auto", borderRadius: "18px", border: "1px solid rgba(117,173,234,0.22)", background: "#0A2150"}}>
@@ -753,7 +775,13 @@ export default function HardwareContent() {
                   {"10 kΩ, then GPIO34 (20 kΩ from GPIO34 to GND)"}
                 </td>
                 <td style={{padding: "10px 16px", color: "#C9D6EE"}}>
-                  {"Drops 5 V to 3.3 V. GPIO34 is input-only, perfect for a sensor."}
+                  {"Drops 5 V to 3.3 V: V"}
+                  <sub>{"out"}</sub>
+                  {" = 5 V × 20 kΩ / (10 kΩ + 20 kΩ) = 5 × 20/30 = 3.33 V"}
+                  <Cite k="S26" />
+                  {". GPIO34 is input-only"}
+                  <Cite k="S25" />
+                  {", perfect for a sensor."}
                 </td>
               </tr>
               <tr style={{borderTop: "1px solid rgba(117,173,234,0.15)"}}>
@@ -786,7 +814,9 @@ export default function HardwareContent() {
                   {"1 kΩ to 2N2222 base"}
                 </td>
                 <td style={{padding: "10px 16px", color: "#C9D6EE"}}>
-                  {"Transistor switches both lasers' GND side (about 60 mA, too much for a pin)."}
+                  {"Transistor switches both lasers' GND side (about 60 mA), so the pin only supplies the small base current. Base current (3.3 − 0.7) V / 1 kΩ ≈ 2.6 mA, more than the 60 mA / 50 = 1.2 mA needed at the 2N2222's minimum DC gain of 50 (listed at 150 mA)"}
+                  <Cite k="S27" />
+                  {"."}
                 </td>
               </tr>
               <tr style={{borderTop: "1px solid rgba(117,173,234,0.15)"}}>
@@ -835,7 +865,9 @@ export default function HardwareContent() {
             {"It hears a level, never words."}
           </h2>
           <p style={{margin: "0", fontSize: "1.0625rem", lineHeight: "1.6", color: "#C9D6EE"}}>
-            {"An INMP441 digital microphone talks to the ESP32 over I²S. The ESP32 turns each eighth of a second of sound into one loudness number, then overwrites the samples. Only the number leaves the board. Two per floor: one on the quiet side, one on the social side, mounted at about 2.2 m away from vents."}
+            {"An INMP441 digital microphone talks to the ESP32 over I²S"}
+            <Cite k="S11" />
+            {". The ESP32 turns each eighth of a second of sound into one loudness number, then overwrites the samples. Only the number leaves the board. Two per floor: one on the quiet side, one on the social side, mounted at about 2.2 m away from vents."}
           </p>
         </div>
         <div tabIndex={0} style={{overflowX: "auto", borderRadius: "18px", border: "1px solid rgba(117,173,234,0.22)", background: "#0A2150"}}>
@@ -983,7 +1015,9 @@ export default function HardwareContent() {
                 {"2 · LOUDNESS"}
               </span>
               <span style={{fontSize: "15px", lineHeight: "1.5"}}>
-                {"Every 125 ms: RMS of the block, then 20·log10 to dBFS."}
+                {"Every 125 ms: RMS of the block, then 20·log10 to dBFS"}
+                <Cite k="S10" />
+                {"."}
               </span>
             </div>
             <span aria-hidden="true" style={{alignSelf: "center", fontSize: "26px", color: "#75ADEA"}}>
@@ -994,8 +1028,13 @@ export default function HardwareContent() {
                 {"3 · CALIBRATE"}
               </span>
               <span style={{fontSize: "15px", lineHeight: "1.5"}}>
-                {"dB SPL ≈ dBFS (RMS) + 123. The mic's −26 dBFS at 94 dB SPL is a peak level, and a sine at that peak is −29 dBFS RMS, so 94 − (−29) = 123."}
-                {" The often quoted +120 only applies if dBFS is measured against the RMS of a full-scale sine. The planned sound-meter calibration sets the final value."}
+                {"dB SPL ≈ dBFS (RMS) + 123. The mic's −26 dBFS at 94 dB SPL is a peak level"}
+                <Cite k="S11" />
+                {", and a sine at that peak is −29 dBFS RMS, so 94 − (−29) = 123"}
+                <Cite k="S10" />
+                {". The often quoted +120 only applies if dBFS is measured against the RMS of a full-scale sine"}
+                <Cite k="S10" />
+                {". The planned sound-meter calibration sets the final value."}
               </span>
             </div>
             <span aria-hidden="true" style={{alignSelf: "center", fontSize: "26px", color: "#75ADEA"}}>
@@ -1006,7 +1045,11 @@ export default function HardwareContent() {
                 {"4 · AVERAGE"}
               </span>
               <span style={{fontSize: "15px", lineHeight: "1.5"}}>
-                {"60 s energy average (Leq) and peak. A door slam doesn't make a floor \"loud\"."}
+                {"60 s energy average (Leq)"}
+                <Cite k={["S1", "S2"]} />
+                {" and peak. Leq weights loud moments but averages them over the whole minute, so a door slam doesn't make a floor \"loud\""}
+                <Cite k="S4" />
+                {"."}
               </span>
             </div>
             <span aria-hidden="true" style={{alignSelf: "center", fontSize: "26px", color: "#75ADEA"}}>
@@ -1028,7 +1071,9 @@ export default function HardwareContent() {
               {"under 45 dB"}
             </span>
             <span style={{fontSize: "15px", color: "#C9D6EE"}}>
-              {"Library quiet. Labelled QUIET on the screens."}
+              {"Library quiet, under the 45 dB indoor level EPA identified for conversation, sleep and work"}
+              <Cite k="S18" />
+              {". Labelled QUIET on the screens."}
             </span>
           </div>
           <div style={{flex: "1 1 260px", display: "flex", flexDirection: "column", gap: "6px", padding: "18px", background: "#0A2150", border: "1px solid rgba(117,173,234,0.22)", borderRadius: "14px"}}>
@@ -1044,7 +1089,9 @@ export default function HardwareContent() {
               {"over 60 dB"}
             </span>
             <span style={{fontSize: "15px", color: "#C9D6EE"}}>
-              {"Social. Not where you want to study."}
+              {"Social. Louder than normal conversation, which is about 60 dB"}
+              <Cite k="S19" />
+              {". Not where you want to study."}
             </span>
           </div>
         </div>
@@ -1058,7 +1105,9 @@ export default function HardwareContent() {
             {"Bluetooth on the floor, Wi-Fi to the cloud."}
           </h2>
           <p style={{margin: "0", fontSize: "1.0625rem", lineHeight: "1.6", color: "#C9D6EE"}}>
-            {"The ESP32 has both radios, so we use each where it's best. Sensor nodes shout their numbers over Bluetooth Low Energy once a second. One hub per floor listens and forwards everything over Wi-Fi. That keeps just one LUMEN device per floor on TMU's network."}
+            {"The ESP32 has both radios, so we use each where it's best. Sensor nodes shout their numbers in Bluetooth Low Energy adverts once a second"}
+            <Cite k="S29" />
+            {". One hub per floor listens and forwards everything over Wi-Fi. That keeps just one LUMEN device per floor on TMU's network."}
           </p>
         </div>
         <div style={{padding: "24px", background: "#0A2150", border: "1px solid rgba(117,173,234,0.22)", borderRadius: "18px", display: "flex", flexDirection: "column", gap: "14px"}}>
@@ -1114,7 +1163,9 @@ export default function HardwareContent() {
                 {"Floor hub"}
               </b>
               <span style={{fontSize: "14px", lineHeight: "1.4", color: "#DDE6F7"}}>
-                {"ESP32 scans BLE, checks sequence numbers, batches"}
+                {"ESP32 scans BLE, checks sequence numbers"}
+                <Cite k="S13" />
+                {", batches"}
               </span>
             </div>
             <div style={{flex: "1 1 120px", display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", textAlign: "center"}}>
@@ -1125,6 +1176,7 @@ export default function HardwareContent() {
                 {"Wi-Fi"}
                 <br />
                 {"MQTT over TLS"}
+                <Cite k="S16" />
               </span>
             </div>
             <div style={{flex: "1 1 160px", display: "flex", flexDirection: "column", gap: "6px", padding: "14px", borderRadius: "14px", background: "#19356B"}}>
@@ -1234,6 +1286,7 @@ export default function HardwareContent() {
           <div style={{flex: "1 1 520px", minWidth: "0", display: "flex", flexDirection: "column", gap: "12px", padding: "20px", background: "#0A2150", border: "1px solid rgba(117,173,234,0.22)", borderRadius: "18px"}}>
             <span style={{fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace", fontSize: "12px", letterSpacing: "0.08em", color: "#C9D6EE"}}>
               {"SCHEMA · BLE ADVERT PAYLOAD (15 OF 31 BYTES)"}
+              <Cite k="S29" />
             </span>
             <span style={{fontSize: "14px", fontWeight: "700"}}>
               {"Gate node"}
@@ -1338,7 +1391,11 @@ export default function HardwareContent() {
               {"WHY RUNNING TOTALS"}
             </span>
             <span style={{fontSize: "15px", lineHeight: "1.55"}}>
-              {"Adverts can be missed. If a node sent \"+1\" and the hub missed it, that person would be lost forever. Sending the running total means the next advert fixes it: the hub only needs the latest number."}
+              {"Adverts can be missed. If a node sent \"+1\" and the hub missed it, that person would be lost forever. Sending the running total means the next advert fixes it: the hub only needs the latest number. Each advert also carries a 16-bit sequence number that wraps around"}
+              <Cite k="S13" />
+              {". A copy up to 64 behind the newest is a late duplicate and is dropped"}
+              <Cite k="S14" />
+              {"."}
             </span>
             <span style={{fontSize: "15px", lineHeight: "1.55", color: "#C9D6EE"}}>
               {"The hub never looks for phones or other devices. It only listens for LUMEN's own node IDs."}
@@ -1420,7 +1477,9 @@ export default function HardwareContent() {
               {"Backend"}
             </b>
             <span style={{fontSize: "14px", lineHeight: "1.45", color: "#C9D6EE"}}>
-              {"Occupancy, seats free, floor noise"}
+              {"Occupancy, seats free, floor noise (median of the mics"}
+              <Cite k="S15" />
+              {")"}
             </span>
           </div>
           <span aria-hidden="true" style={{alignSelf: "center", fontSize: "24px", color: "#75ADEA"}}>
@@ -1434,7 +1493,8 @@ export default function HardwareContent() {
               {"Database"}
             </b>
             <span style={{fontSize: "14px", lineHeight: "1.45", color: "#C9D6EE"}}>
-              {"One snapshot a minute"}
+              {"One snapshot a minute; a repeat for the same minute replaces it"}
+              <Cite k="S31" />
             </span>
           </div>
           <span aria-hidden="true" style={{alignSelf: "center", fontSize: "24px", color: "#75ADEA"}}>
@@ -1448,13 +1508,14 @@ export default function HardwareContent() {
               {"API + live push"}
             </b>
             <span style={{fontSize: "14px", lineHeight: "1.45", color: "#DDE6F7"}}>
-              {"Site, lobby and floor screens"}
+              {"Server-sent events to the site, lobby and floor screens, reconnecting after 3 s"}
+              <Cite k="S30" />
             </span>
           </div>
         </div>
         <div style={{display: "flex", flexDirection: "column", gap: "8px"}}>
           <span style={{fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace", fontSize: "12px", letterSpacing: "0.08em", color: "#C9D6EE"}}>
-            {"DELAY BUDGET, WORST CASE ABOUT 2 S"}
+            {"DELAY BUDGET, WORST CASE ABOUT 2 S (DESIGN ESTIMATE)"}
           </span>
           <div style={{display: "flex", height: "40px", borderRadius: "10px", overflow: "hidden", fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace", fontSize: "12px", fontWeight: "700", color: "#0B1B3A"}}>
             <span style={{flex: "1", display: "flex", alignItems: "center", justifyContent: "center", background: "#3DDB96"}}>
@@ -1500,7 +1561,9 @@ export default function HardwareContent() {
               {"Seats free"}
             </b>
             <span style={{fontSize: "14px", lineHeight: "1.5", color: "#C9D6EE"}}>
-              {"On floor = (all ins − all outs) across the floor's gates since the nightly reset. Seats free = capacity − on floor, never below 0."}
+              {"Each gate's running totals are measured from its nightly baseline, and a node reboot (totals back to 0) carries the people counted so far: net = carried + (in − base_in) − (out − base_out)"}
+              <Cite k="S12" />
+              {". On floor = the sum of the floor's gate nets. Seats free = capacity − on floor, never below 0."}
             </span>
           </div>
           <div style={{flex: "1 1 260px", display: "flex", flexDirection: "column", gap: "6px", padding: "18px", background: "#0A2150", border: "1px solid rgba(117,173,234,0.22)", borderRadius: "14px"}}>
@@ -1508,7 +1571,10 @@ export default function HardwareContent() {
               {"Stale data is shown as stale"}
             </b>
             <span style={{fontSize: "14px", lineHeight: "1.5", color: "#C9D6EE"}}>
-              {"Hubs send a heartbeat every 30 s. After 2 minutes of silence the screens grey out that floor and say \"last updated 2 min ago\"."}
+              {"Hubs send a heartbeat every 30 s. After 2 minutes of silence the screens grey out that floor and say \"last updated 2 min ago\". A hub whose MQTT last will says offline is greyed out at once"}
+              <Cite k="S16" />
+              {". "}
+              <span style={designNote}>{"The 2-minute (120 s) limit is a design choice."}</span>
             </span>
           </div>
           <div style={{flex: "1 1 260px", display: "flex", flexDirection: "column", gap: "6px", padding: "18px", background: "#0A2150", border: "1px solid rgba(117,173,234,0.22)", borderRadius: "14px"}}>
@@ -1516,7 +1582,8 @@ export default function HardwareContent() {
               {"Nightly reset"}
             </b>
             <span style={{fontSize: "14px", lineHeight: "1.5", color: "#C9D6EE"}}>
-              {"Counts zero out at the SLC's quietest hour, so small misses never pile up day after day."}
+              {"Counts zero out at the SLC's quietest hour, so small misses never pile up day after day. "}
+              <span style={designNote}>{"03:00 is a design choice."}</span>
             </span>
           </div>
           <div style={{flex: "1 1 260px", display: "flex", flexDirection: "column", gap: "6px", padding: "18px", background: "#0A2150", border: "1px solid rgba(117,173,234,0.22)", borderRadius: "14px"}}>
@@ -1775,7 +1842,9 @@ export default function HardwareContent() {
               {"Eye-safe lasers only"}
             </b>
             <span style={{fontSize: "15px", lineHeight: "1.5", color: "#C9D6EE"}}>
-              {"Class 2, under 1 mW, aimed level at 1.0 m and never toward eye height. If Facilities prefers, swap in infrared break-beam pairs: same wiring, same firmware."}
+              {"Class 2, under 1 mW, which the blink reflex makes safe for momentary viewing"}
+              <Cite k="S28" />
+              {". Aimed level at 1.0 m and never toward eye height. If Facilities prefers, swap in infrared break-beam pairs: same wiring, same firmware."}
             </span>
           </div>
           <div style={{flex: "1 1 340px", display: "flex", flexDirection: "column", gap: "6px", padding: "20px", background: "#122851", borderRadius: "16px"}}>
@@ -1799,7 +1868,9 @@ export default function HardwareContent() {
               {"Privacy by design"}
             </b>
             <span style={{fontSize: "15px", lineHeight: "1.5", color: "#C9D6EE"}}>
-              {"No cameras, no audio kept, no phone scanning, no accounts. A beam break can't tell who you are."}
+              {"No cameras, no audio kept, no phone scanning, no accounts. A beam break can't tell who you are. Privacy is built in from the start, not added later"}
+              <Cite k="S36" />
+              {"."}
             </span>
           </div>
           <div style={{flex: "1 1 340px", display: "flex", flexDirection: "column", gap: "6px", padding: "20px", background: "#122851", borderRadius: "16px"}}>
@@ -1855,7 +1926,14 @@ export default function HardwareContent() {
                 {"Tune the firmware"}
               </b>
               <span style={{fontSize: "14px", lineHeight: "1.5", color: "#C9D6EE"}}>
-                {"50 walk-throughs each way, fast and slow, with bags. Adjust the 40 ms and 2 s filters."}
+                {"50 walk-throughs each way, fast and slow, with bags. Adjust the 40 ms and 2 s filters. "}
+                <span style={designNote}>
+                  {"Both are design choices, listed with every other tuned value in the "}
+                  <a href="https://github.com/Yusuf-Siddiqui-08/LUMEN#design-parameters" target="_blank" rel="noopener noreferrer" style={{color: "#75ADEA"}}>
+                    {"Design parameters table"}
+                  </a>
+                  {"."}
+                </span>
               </span>
             </span>
           </li>
@@ -1907,7 +1985,8 @@ export default function HardwareContent() {
                 {"Validate"}
               </b>
               <span style={{fontSize: "14px", lineHeight: "1.5", color: "#C9D6EE"}}>
-                {"One hour at one doorway against a manual headcount (aim: within 5%), plus the 1-hour elevator sign test (target: 20% stop rate)."}
+                {"One hour at one doorway against a manual headcount during the 11:00 to 14:00 peak (aim: within 5%), plus the 1-hour elevator sign test (target: 20% stop rate). "}
+                <span style={designNote}>{"This checks the counts and zone estimates; the 5% and 20% targets are design choices."}</span>
               </span>
             </span>
           </li>

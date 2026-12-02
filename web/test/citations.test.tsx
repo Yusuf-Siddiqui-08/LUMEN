@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { FloorsProvider } from '../src/lib/floors';
 import { createCitationRegistry, isRefKey, REFERENCES } from '../src/lib/references';
+import DataMath from '../src/pages/data/DataMath';
 import Hardware from '../src/pages/hardware/Hardware';
 
 const src = (rel: string) => readFileSync(fileURLToPath(new URL(`../src/${rel}`, import.meta.url)), 'utf8');
@@ -13,6 +14,7 @@ const src = (rel: string) => readFileSync(fileURLToPath(new URL(`../src/${rel}`,
 /** Pages with a References list: [route, component, source files that hold its citations]. */
 const PAGES: [string, ComponentType, string[]][] = [
   ['/hardware', Hardware, ['pages/hardware/Hardware.tsx', 'pages/hardware/HardwareContent.tsx']],
+  ['/data', DataMath, ['pages/data/DataMath.tsx']],
 ];
 
 function render(route: string, Page: ComponentType): string {

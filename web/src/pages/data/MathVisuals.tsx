@@ -59,7 +59,7 @@ export function EnergyVisual() {
 export function KalmanPicture({ t, raw, smooth }: { t: readonly number[]; raw: readonly number[]; smooth: readonly number[] }) {
   const W = 640;
   const H = 260;
-  const pad = { l: 16, r: 16, t: 40, b: 20 };
+  const pad = { l: 16, r: 16, t: 20, b: 20 };
   const t0 = t[0];
   const t1 = t[t.length - 1];
   const lo = Math.min(...raw) - 1;
@@ -67,20 +67,25 @@ export function KalmanPicture({ t, raw, smooth }: { t: readonly number[]; raw: r
   const x = (v: number) => pad.l + ((v - t0) / (t1 - t0)) * (W - pad.l - pad.r);
   const y = (db: number) => pad.t + ((hi - db) / (hi - lo)) * (H - pad.t - pad.b);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Grey dots jump up and down. The gold Kalman line runs smoothly through the middle of them." style={{ ...svgStyle, maxWidth: 820 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 820 }}>
+      {/* Legend is plain HTML so it stays readable on phones, where the chart shrinks. */}
+      <div aria-hidden="true" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 24px', fontSize: 16, fontWeight: 700 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'rgba(201,214,238,0.7)' }} />
+          Raw mic readings (jumpy)
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ width: 26, height: 5, borderRadius: 3, background: GOLD }} />
+          Kalman filter (smooth)
+        </span>
+      </div>
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Grey dots jump up and down. The gold Kalman line runs smoothly through the middle of them." style={svgStyle}>
       {raw.map((v, i) => (
         <circle key={i} cx={x(t[i])} cy={y(v)} r="2.4" fill="rgba(201,214,238,0.45)" />
       ))}
       <polyline points={smooth.map((v, i) => `${x(t[i]).toFixed(1)},${y(v).toFixed(1)}`).join(' ')} fill="none" stroke={GOLD} strokeWidth="4" strokeLinecap="round" />
-      <circle cx="24" cy="20" r="4" fill="rgba(201,214,238,0.7)" />
-      <text x="34" y="25" fontSize="14" fill="#FFFFFF">
-        Raw mic readings (jumpy)
-      </text>
-      <line x1="250" x2="276" y1="20" y2="20" stroke={GOLD} strokeWidth="4" strokeLinecap="round" />
-      <text x="284" y="25" fontSize="14" fill="#FFFFFF">
-        Kalman filter (smooth)
-      </text>
     </svg>
+    </div>
   );
 }
 

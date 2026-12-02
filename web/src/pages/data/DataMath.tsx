@@ -129,10 +129,8 @@ const SWEEP = STREAM ? sweepQ(STREAM) : [];
 const BEST = SWEEP.length ? bestIndex(SWEEP) : 0;
 const RAW_RMS = STREAM ? rms(STREAM.measDb, STREAM.trueDb) : 0;
 const RAW_FLIPS = STREAM ? bandChanges(STREAM.measDb) / STREAM.hoursSimulated : 0;
-const TRUE_FLIPS = STREAM ? bandChanges(STREAM.trueDb) : 0;
 
-const fmtQ = (q: number) => (q >= 0.01 ? q.toFixed(3) : q.toPrecision(2));
-const fmtMin = (s: number | null) => (s == null ? 'over 2.5 h' : `${(s / 60).toFixed(1)} min`);
+const fmtMin = (s: number | null) => (s == null ? 'over 2.5 hours' : `${Math.round(s / 60)} minutes`);
 
 /** Raw vs smooth around midday, plus the two numbers that matter. */
 function KalmanDemo() {
@@ -588,16 +586,10 @@ export default function DataMath() {
               <div style={{ ...card, flex: 'none', gap: 10 }}>
                 <b style={{ fontSize: 18 }}>What the test shows</b>
                 <span style={cardText}>
-                  At the best Q ({fmtQ(best.Q)} dB²) the error falls from {RAW_RMS.toFixed(1)} dB to {best.rmsErr.toFixed(2)} dB, and label changes drop from{' '}
-                  {RAW_FLIPS.toFixed(0)} an hour to {best.flipsPerHour.toFixed(2)}. The true level only crosses a band edge {TRUE_FLIPS} times all day.
+                  The filter makes the label steady: it changes about {best.flipsPerHour.toFixed(1)} times an hour instead of {RAW_FLIPS.toFixed(0)}.
                 </span>
                 <span style={cardText}>
-                  The cost is speed: a sudden 10 dB jump takes about {fmtMin(best.t90)} to show at 90%. Too small a Q lags behind the real daily curve, too large
-                  lets the noise through, so the error curve has a valley. If the screens need to react faster, a larger Q trades a little accuracy for speed.
-                </span>
-                <span style={cardText}>
-                  These numbers are re-computed in your browser with its own random numbers, so they are close to, not identical with, what MATLAB prints. MATLAB
-                  also saves the graph as <code style={{ fontFamily: MONO }}>matlab/output/floor_7_kalman_noise.png</code>.
+                  The catch is that it is slow: when a room suddenly gets louder, the screen takes about {fmtMin(best.t90)} to mostly catch up (90% of the way).
                 </span>
               </div>
             )}

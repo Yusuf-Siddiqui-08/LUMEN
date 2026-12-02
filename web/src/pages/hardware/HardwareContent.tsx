@@ -994,7 +994,8 @@ export default function HardwareContent() {
                 {"3 · CALIBRATE"}
               </span>
               <span style={{fontSize: "15px", lineHeight: "1.5"}}>
-                {"dB ≈ dBFS + 120 (the mic reads −26 dBFS at 94 dB), then fine-tuned against a sound meter."}
+                {"dB SPL ≈ dBFS (RMS) + 123. The mic's −26 dBFS at 94 dB SPL is a peak level, and a sine at that peak is −29 dBFS RMS, so 94 − (−29) = 123."}
+                {" The often quoted +120 only applies if dBFS is measured against the RMS of a full-scale sine. The planned sound-meter calibration sets the final value."}
               </span>
             </div>
             <span aria-hidden="true" style={{alignSelf: "center", fontSize: "26px", color: "#75ADEA"}}>

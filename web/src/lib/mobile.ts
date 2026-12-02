@@ -17,6 +17,7 @@ export interface MobileEnv {
   innerWidth: number;
 }
 
+/** navigator.userAgentData.mobile is the Sec-CH-UA-Mobile client hint: [S34] WICG, "User-Agent Client Hints," n.d. */
 interface NavigatorWithUAData extends Navigator {
   userAgentData?: { mobile?: boolean };
 }
@@ -36,6 +37,7 @@ export function detectMobileDevice(env: MobileEnv): boolean {
 export function isMobileDevice(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
   const nav = navigator as NavigatorWithUAData;
+  // [S35] MDN Web Docs, "pointer CSS media feature" (Media Queries Level 4), n.d.
   const coarsePointer = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   return detectMobileDevice({
     userAgent: navigator.userAgent || '',

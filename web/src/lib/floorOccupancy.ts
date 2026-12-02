@@ -50,6 +50,20 @@ export interface FloorOccupancyMap {
 }
 
 /** Stable 32-bit FNV-1a hash for deterministic, spatially scattered unit ordering. */
+/** Rooms with this many seats or fewer fill as one unit and count as occupied with 1 person. Design choice. Validated by the one-hour headcount comparison at the 11:00 to 14:00 peak. */
+export const SMALL_ROOM_MAX_SEATS = 12;
+/** Larger rooms count as occupied at this share of their seats (35%). Design choice. Validated by the one-hour headcount comparison at the 11:00 to 14:00 peak. */
+export const ROOM_OCCUPIED_FRACTION = 0.35;
+/** Tables with this many seats or fewer count as occupied with 1 person. Design choice. Validated by the one-hour headcount comparison at the 11:00 to 14:00 peak. */
+export const SMALL_TABLE_MAX_SEATS = 2;
+/** Larger tables count as occupied at this share of their seats (50%). Design choice. Validated by the one-hour headcount comparison at the 11:00 to 14:00 peak. */
+export const TABLE_OCCUPIED_FRACTION = 0.5;
+
+/**
+ * 32-bit FNV-1a (offset basis 0x811c9dc5, prime 0x01000193), so the seat fill order is the
+ * same on every screen. [S24] L. Noll, K. Vo, D. Eastlake 3rd, and T. Hansen,
+ * "The FNV non-cryptographic hash algorithm," RFC 9923, 2026.
+ */
 function hashStr(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
@@ -91,7 +105,7 @@ function buildClusters(plan: DetailedFloorPlan): Map<ZoneKey, OccupancyCluster[]
   const tableById = new Map<string, TableItem>(plan.tables.map((t) => [t.id, t]));
   for (const rm of plan.rooms) {
     if (rm.seatIds.length === 0) continue;
-    if (rm.seatIds.length <= 12) {
+    if (rm.seatIds.length <= SMALL_ROOM_MAX_SEATS) {
       byZone.get(rm.zone)!.push({
         key: rm.id,
         zone: rm.zone,
@@ -228,7 +242,7 @@ export function computeFloorOccupancy(plan: DetailedFloorPlan, liveFloor?: Floor
     for (const sid of tbl.seatIds) {
       if (seatOccupied.get(sid)) used += 1;
     }
-    const threshold = tbl.seatIds.length <= 2 ? 1 : Math.ceil(tbl.seatIds.length * 0.5);
+    const threshold = tbl.seatIds.length <= SMALL_TABLE_MAX_SEATS ? 1 : Math.ceil(tbl.seatIds.length * TABLE_OCCUPIED_FRACTION);
     const occupied = !stale && tbl.seatIds.length > 0 && used >= threshold;
     if (occupied) occupiedTables += 1;
     tableStatus.set(tbl.id, { occupied, usedSeats: used, totalSeats: tbl.seatIds.length });
@@ -242,7 +256,7 @@ export function computeFloorOccupancy(plan: DetailedFloorPlan, liveFloor?: Floor
     for (const sid of rm.seatIds) {
       if (seatOccupied.get(sid)) used += 1;
     }
-    const threshold = rm.seatIds.length <= 12 ? 1 : Math.ceil(rm.seatIds.length * 0.35);
+    const threshold = rm.seatIds.length <= SMALL_ROOM_MAX_SEATS ? 1 : Math.ceil(rm.seatIds.length * ROOM_OCCUPIED_FRACTION);
     const occupied = !stale && rm.seatIds.length > 0 && used >= threshold;
     if (occupied) occupiedRooms += 1;
     roomStatus.set(rm.id, { occupied, usedSeats: used, totalSeats: rm.seatIds.length });

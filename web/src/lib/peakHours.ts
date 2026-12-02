@@ -49,6 +49,8 @@ export function peakFor(floor: number): FloorPeakData | null {
 }
 
 /** 3-point centered moving average matching MATLAB's `movmean(x, 3)` ('Endpoints', 'shrink'). */
+// Same as MATLAB movmean(x, 3), which shrinks the window at the ends:
+// [S20] The MathWorks, Inc., "movmean: Moving mean," MATLAB documentation, n.d.
 export function movingMean3(values: readonly number[]): number[] {
   return values.map((_, i) => {
     const lo = Math.max(0, i - 1);

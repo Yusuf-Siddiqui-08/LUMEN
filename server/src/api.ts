@@ -88,6 +88,7 @@ export function createApi(store: LumenStore, opts: ApiOptions = {}): Api {
       .map((f) => `${f.floor}:${f.stale ? 1 : 0}`)
       .join(',');
 
+  // Server-sent events frame (event, id, data, blank line): [S30] WHATWG, "9.2 Server-sent events," HTML Living Standard, n.d.
   const frame = () => `event: floors\nid: ${++eventId}\ndata: ${JSON.stringify(store.payload())}\n\n`;
 
   const send = (res: Response, chunk: string) => {
@@ -143,6 +144,7 @@ export function createApi(store: LumenStore, opts: ApiOptions = {}): Api {
     req.on('close', cleanup);
     res.on('error', cleanup);
     clients.add(res);
+    // "retry: 3000" tells the browser to reconnect after 3 s: [S30] WHATWG, "9.2 Server-sent events," n.d.
     send(res, `retry: 3000\n\n${frame()}`);
   });
 

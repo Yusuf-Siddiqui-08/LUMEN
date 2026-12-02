@@ -4,6 +4,10 @@ import { useFloors } from '../lib/floors';
 import { useDocumentTitle, useNow } from '../lib/hooks';
 import { bestZoneIndex, GOLD, GREEN, lastUpdatedText, mapOrder, occupancyPct, ordinal, RED, seatColor, ZONE_TILE, zoneStatus } from '../lib/logic';
 
+// Kiosk: nobody can click here, so no reference list. Seat colours (FILLING_UP_SEATS) and the
+// zone words (ZONE_MODERATE_PCT, ZONE_BUSY_PCT, ZONE_FULL_PCT) come from lib/logic.ts. They are
+// design choices, listed in the README's Design parameters table. Zone % are server estimates
+// (estimateZones in server/src/occupancy.ts, also a design choice).
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const R = 76;

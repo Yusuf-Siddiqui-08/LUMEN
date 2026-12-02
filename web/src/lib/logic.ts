@@ -1,3 +1,4 @@
+import { QUIET_MAX_DB, SOCIAL_MIN_DB } from './noiseBands';
 import type { FloorsPayload, Vibe } from './types';
 
 /* ---------- Design tokens ---------- */
@@ -41,6 +42,26 @@ export const ASK: Record<Need, string> = {
   Social: 'Want to hang out?',
   'Group rooms': 'Need a group room?',
 };
+
+/* ---------- Design parameters (team decisions, no outside source) ---------- */
+/* Each one is listed in the "Design parameters" table in the root README.md. */
+
+/** Free seats that count as "plenty of room" for the recommendation. Design choice. Validated by watching recommendations at the 11:00 to 14:00 peak. */
+export const PLENTY_OF_ROOM_SEATS = 15;
+/** Under this many free seats a floor is "Filling up" and its seats turn gold. Design choice. Validated by watching recommendations at the 11:00 to 14:00 peak. */
+export const FILLING_UP_SEATS = 10;
+/** Zone % full at which a zone reads "Moderate". Design choice. Validated by the one-hour headcount comparison at the 11:00 to 14:00 peak. */
+export const ZONE_MODERATE_PCT = 50;
+/** Zone % full at which a zone reads "Busy". Design choice. Validated by the one-hour headcount comparison at the 11:00 to 14:00 peak. */
+export const ZONE_BUSY_PCT = 75;
+/** Zone % full at which a zone reads "Full". Design choice. Validated by the one-hour headcount comparison at the 11:00 to 14:00 peak. */
+export const ZONE_FULL_PCT = 100;
+/** Noise meter: dB where the bars start, lit = round((dB - 30) / 4). Design choice. Validated by the noise meter tests in web/test/logic.test.ts (display only). */
+export const NOISE_METER_BASE_DB = 30;
+/** Noise meter: dB per lit bar. Design choice. Validated by the noise meter tests in web/test/logic.test.ts (display only). */
+export const NOISE_METER_DB_PER_BAR = 4;
+/** Noise meter: number of bars; at least 1 is always lit. Design choice. Validated by the noise meter tests in web/test/logic.test.ts (display only). */
+export const NOISE_METER_BARS = 10;
 
 /* ---------- The floor model every screen uses ---------- */
 export interface Zone {
@@ -86,13 +107,13 @@ export function toFloors(p: FloorsPayload, nowMs: number, clockOffsetMs = 0): Fl
 }
 
 export function seatColor(free: number): string {
-  return free === 0 ? RED : free < 10 ? GOLD : GREEN;
+  return free === 0 ? RED : free < FILLING_UP_SEATS ? GOLD : GREEN;
 }
 
 export function zoneStatus(p: number): [string, string] {
-  if (p >= 100) return ['Full', RED];
-  if (p >= 75) return ['Busy', RED];
-  if (p >= 50) return ['Moderate', GOLD];
+  if (p >= ZONE_FULL_PCT) return ['Full', RED];
+  if (p >= ZONE_BUSY_PCT) return ['Busy', RED];
+  if (p >= ZONE_MODERATE_PCT) return ['Moderate', GOLD];
   return ['Available', GREEN];
 }
 
@@ -110,7 +131,7 @@ export function fmtClock(t: number): string {
 export function statusWord(f: Floor): string {
   if (f.stale) return lastUpdatedText(f.ageS);
   if (f.free === 0) return 'Full, skip this floor';
-  return f.free < 10 ? 'Filling up' : 'Plenty of room';
+  return f.free < FILLING_UP_SEATS ? 'Filling up' : 'Plenty of room';
 }
 
 /** "Last updated 3 min ago", required whenever a floor's data is stale. */
@@ -121,15 +142,22 @@ export function lastUpdatedText(ageS: number | null): string {
   return `Last updated ${min} min ago`;
 }
 
+/**
+ * Noise word for a reading, on the same bands as the charts and the Kalman test:
+ * under 45 dB "Library quiet", 45 to 60 dB "Low chatter", over 60 dB "Social".
+ * There is no fourth "Loud" tier: it would need a third threshold with no source.
+ */
 export function dbWord(db: number): string {
-  return db < 45 ? 'Library quiet' : db < 55 ? 'Low chatter' : db < 62 ? 'Chatty' : 'Loud';
+  if (db < QUIET_MAX_DB) return 'Library quiet';
+  if (db <= SOCIAL_MIN_DB) return 'Low chatter';
+  return 'Social';
 }
 
-/** Ten-bar noise meter: how many bars are lit and in what colour. */
+/** Ten-bar noise meter: how many bars are lit and in what colour (green under 45, gold 45 to 60, red over 60). */
 export function noiseMeter(db: number): { lit: number; color: string } {
   return {
-    lit: Math.max(1, Math.min(10, Math.round((db - 30) / 4))),
-    color: db < 50 ? GREEN : db < 60 ? GOLD : RED,
+    lit: Math.max(1, Math.min(NOISE_METER_BARS, Math.round((db - NOISE_METER_BASE_DB) / NOISE_METER_DB_PER_BAR))),
+    color: db < QUIET_MAX_DB ? GREEN : db <= SOCIAL_MIN_DB ? GOLD : RED,
   };
 }
 
@@ -147,7 +175,7 @@ export function bestZoneIndex(zones: Zone[]): number {
   let best = -1;
   let bestPct = 101;
   zones.forEach((z, k) => {
-    if (z.pct < 100 && z.pct < bestPct) {
+    if (z.pct < ZONE_FULL_PCT && z.pct < bestPct) {
       bestPct = z.pct;
       best = k;
     }
@@ -162,14 +190,17 @@ export function mapOrder(zones: Zone[]): number[] {
 
 /**
  * The recommendation rule from the prototype: the closest floor (lowest number, nearest
- * the lobby) with at least 15 free seats; otherwise the matching floor with the most free
- * seats (ties go to the closer floor). Floors with stale data are never recommended.
+ * the lobby) with at least PLENTY_OF_ROOM_SEATS (15) free seats; otherwise the matching
+ * floor with the most free seats (ties go to the closer floor). Floors with stale data are
+ * never recommended. Taking the first floor that is good enough, not searching for the best,
+ * is satisficing. [S17] H. A. Simon, "A behavioral model of rational choice," 1955.
+ * The 15-seat bar itself is a design choice.
  */
 export function pickFor(need: Need, floors: Floor[]): Floor | null {
   const live = floors.filter((f) => !f.stale);
   const match = need === 'All' ? live : live.filter((f) => f.vibe === need);
   const open = match.filter((f) => f.free > 0);
-  const plenty = open.filter((f) => f.free >= 15).sort((a, b) => a.n - b.n);
+  const plenty = open.filter((f) => f.free >= PLENTY_OF_ROOM_SEATS).sort((a, b) => a.n - b.n);
   if (plenty.length) return plenty[0];
   return open.slice().sort((a, b) => b.free - a.free || a.n - b.n)[0] ?? null;
 }
@@ -189,7 +220,7 @@ export function recommend(need: Need, floors: Floor[]): Recommendation {
   if (pick) {
     return {
       title: `${ASK[need]} Floor ${pick.n}.`,
-      sub: `${seatsFreeText(pick.free)}. ${pick.free >= 15 ? 'Closest floor with plenty of room.' : 'Most open seats for that vibe.'}`,
+      sub: `${seatsFreeText(pick.free)}. ${pick.free >= PLENTY_OF_ROOM_SEATS ? 'Closest floor with plenty of room.' : 'Most open seats for that vibe.'}`,
       floor: pick,
     };
   }

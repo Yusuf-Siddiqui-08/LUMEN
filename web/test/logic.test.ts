@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
+import { noiseBand } from '../src/lib/kalman';
 import {
   bestZoneIndex,
+  dbWord,
   type Floor,
+  GOLD,
+  GREEN,
   lastUpdatedText,
   litSegments,
   noiseMeter,
   ordinal,
   pickFor,
+  RED,
   recommend,
   statusWord,
   toFloors,
 } from '../src/lib/logic';
+import { QUIET_MAX_DB, SOCIAL_MIN_DB } from '../src/lib/noiseBands';
 import type { FloorsPayload, Vibe } from '../src/lib/types';
 
 /** The sample floors from the prototype (Main.dc.html BASE). */
@@ -91,11 +97,33 @@ describe('display helpers', () => {
   });
 
   it('noise meter and zones', () => {
-    expect(noiseMeter(42)).toEqual({ lit: 3, color: '#3DDB96' });
-    expect(noiseMeter(66).color).toBe('#F25E5E');
+    expect(noiseMeter(42)).toEqual({ lit: 3, color: GREEN }); // under 45 dB: green
+    expect(noiseMeter(52)).toEqual({ lit: 6, color: GOLD }); // 45 to 60 dB: gold
+    expect(noiseMeter(66).color).toBe(RED);
     expect(bestZoneIndex([{ name: 'a', pct: 34 }, { name: 'b', pct: 82 }])).toBe(0);
     expect(bestZoneIndex([{ name: 'a', pct: 100 }, { name: 'b', pct: 100 }])).toBe(-1);
     expect([1, 2, 3, 4, 7, 11, 12, 13, 21, 22].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '7th', '11th', '12th', '13th', '21st', '22nd']);
+  });
+});
+
+describe('noise bands agree everywhere (45 and 60 dB)', () => {
+  it('shares one pair of band edges', () => {
+    expect(QUIET_MAX_DB).toBe(45);
+    expect(SOCIAL_MIN_DB).toBe(60);
+  });
+
+  // [dB, kalman noiseBand, dbWord, noiseMeter colour]
+  const cases: [number, 0 | 1 | 2, string, string][] = [
+    [44.9, 0, 'Library quiet', GREEN],
+    [45, 1, 'Low chatter', GOLD],
+    [60, 1, 'Low chatter', GOLD],
+    [60.1, 2, 'Social', RED],
+  ];
+
+  it.each(cases)('%s dB is band %s, "%s", colour %s', (db, band, word, color) => {
+    expect(noiseBand(db)).toBe(band);
+    expect(dbWord(db)).toBe(word);
+    expect(noiseMeter(db).color).toBe(color);
   });
 });
 

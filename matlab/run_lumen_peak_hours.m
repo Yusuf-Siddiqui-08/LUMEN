@@ -64,11 +64,13 @@ for i = 1:numFloors
             seated = min(max(tbl.on_floor(rows), 0), capacity);
             people(h) = round(mean(seated));
 
-            % noise readings for this hour skip silly ones under 20 or over 110
+            % noise readings for this hour skip silly ones under 20 or over 110 (design choice)
             db = tbl.noise_db(rows);
             db = db(db >= 20 & db <= 110);
             if ~isempty(db)
                 % energy avg called leq cant just avg db because its a log scale
+                % [S1] ISO 1996-1:2016, Acoustics: Description, measurement and assessment of environmental noise, 2016
+                % [S3] U.S. FHWA, "Chapter 2: Noise measurements," Highway Construction Noise, 2017
                 noise(h) = round(10 * log10(mean(10 .^ (db / 10))), 1);
             end
         end
@@ -81,7 +83,7 @@ for i = 1:numFloors
     if any(isnan(noise))
         warning('Floor %d is missing noise data for %d hour(s). Filling the gaps.', floorNum, sum(isnan(noise)));
     end
-    % no data at all then use 0 people and 45 db
+    % no data at all then use 0 people and 45 db (design choice)
     if all(isnan(people))
         people(:) = 0;
     end
@@ -89,6 +91,7 @@ for i = 1:numFloors
         noise(:) = 45;
     end
     % fill gaps by drawing a straight line between neighbours ends copy nearest
+    % [S37] The MathWorks, Inc., "fillmissing: Fill missing entries," MATLAB documentation
     people = round(fillmissing(people, 'linear', 'EndValues', 'nearest'));
     noise = round(fillmissing(noise, 'linear', 'EndValues', 'nearest'), 1);
 
@@ -98,6 +101,8 @@ for i = 1:numFloors
     peakPercent = round(100 * peakPeople / capacity, 1);   % how full at the busiest hour
 
     % does noise go up with people fit a straight line to check
+    % [S22] Encyclopaedia Britannica, "Pearson's correlation coefficient"
+    % [S21] NIST/SEMATECH, "4.4.3.1 Least squares," e-Handbook of Statistical Methods
     r2 = 0;      % stays 0 if we cant fit
     slope = 0;
     % need at least 2 different values or the fit makes no sense
@@ -109,6 +114,7 @@ for i = 1:numFloors
     end
 
     % pack this floors numbers in the names the website wants
+    % movmean shrinks the window at the ends: [S20] The MathWorks, Inc., "movmean: Moving mean," MATLAB documentation
     stats.trend_people = round(movmean(people, 3), 1);    % 3 hour moving avg
     stats.trend_noise_db = round(movmean(noise, 3), 1);   % same for noise
     stats.peak_hour = hours(p);
@@ -194,6 +200,8 @@ fprintf('Saved graphs in %s\n', outputFolder);
 % the hourly Leq above still uses the raw readings because Leq needs the loud moments
 % our log only has a reading every 15 min so we simulate a 10 s stream for floor 7
 % floor 7 sits right on the 45 dB quiet line at noon so flicker shows up most there
+% [S6] R. E. Kalman, "A new approach to linear filtering and prediction problems," 1960
+% [S7] G. Welch and G. Bishop, "An introduction to the Kalman filter," 2006
 i7 = find([cfg.floors.floor] == 7);                       % row for floor 7
 dt = 10;                                                  % seconds between mic readings
 tSec = hours(1) * 3600 : dt : hours(end) * 3600 + 3599;   % every 10 s from 7:00 to 23:59
@@ -416,6 +424,7 @@ end
 function est = kalman1d(z, Q, R)
 % 1d kalman filter, true level does a random walk and each reading = level + noise
 % Q how much the true level can move between readings, R how noisy one reading is
+% [S6] R. E. Kalman, 1960; [S7] G. Welch and G. Bishop, "An introduction to the Kalman filter," 2006
 est = zeros(size(z));
 x = z(1);    % start at the first reading
 P = R;       % and trust it as much as one reading
@@ -431,6 +440,9 @@ end
 
 function b = noiseBand(db)
 % screen band 0 quiet under 45, 1 low chatter 45 to 60, 2 social over 60
+% same edges as web/src/lib/noiseBands.ts (QUIET_MAX_DB, SOCIAL_MIN_DB)
+% [S18] CDC, "Public health and scientific information," Noise-Induced Hearing Loss (EPA 45 dB indoor level)
+% [S19] NIOSH, "Noise levels by decibels," CDC Stacks (normal conversation about 60 dB)
 b = (db >= 45) + (db > 60);
 end
 

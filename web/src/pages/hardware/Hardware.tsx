@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom';
+import { CitationScope, References } from '../../components/Citations';
 import { Wordmark } from '../../components/Logo';
 import { useDocumentTitle } from '../../lib/hooks';
 import { MONO } from '../../lib/logic';
 import HardwareContent from './HardwareContent';
 
+// Buttons and links are at least 44 px tall: [S33] W3C, "Understanding SC 2.5.5: Target size
+// (Level AAA)," Understanding WCAG 2.1, n.d. Inline [n] citation links are exempt.
 const navLink = {
   display: 'inline-flex',
   alignItems: 'center',
@@ -58,7 +61,10 @@ export default function Hardware() {
         </header>
 
         <main>
-          <HardwareContent />
+          <CitationScope>
+            <HardwareContent />
+            <References />
+          </CitationScope>
         </main>
 
         <footer

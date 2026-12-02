@@ -1,5 +1,6 @@
 import { type CSSProperties, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CitationScope, Cite, References } from '../components/Citations';
 import { FloorBackdrop } from '../components/FloorBackdrop';
 import { FloorPlan } from '../components/FloorPlan';
 import { LiveStatus } from '../components/LiveStatus';
@@ -24,6 +25,7 @@ import {
   NEEDS,
   noiseMeter,
   pickFor,
+  PLENTY_OF_ROOM_SEATS,
   RED,
   RED_TEXT,
   recommend,
@@ -36,6 +38,7 @@ import {
   ZONE_TILE,
   zoneStatus,
 } from '../lib/logic';
+import { QUIET_MAX_DB, SOCIAL_MIN_DB } from '../lib/noiseBands';
 
 const label = (size = 12, extra: CSSProperties = {}): CSSProperties => ({
   fontFamily: MONO,
@@ -156,350 +159,362 @@ export default function Home() {
         </header>
 
         <main>
-          <section style={{ padding: '40px 0 36px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <h1 style={{ margin: 0, fontSize: 'clamp(2.75rem, 6vw, 5rem)', fontWeight: 900, lineHeight: 1.02, letterSpacing: '-0.015em' }}>
-              Decide <span style={{ color: GOLD }}>before</span> you ride.
-            </h1>
-            <p style={{ margin: 0, maxWidth: '40rem', fontSize: '1.25rem', lineHeight: 1.5, color: '#C9D6EE' }}>
-              Live seats and vibe for every floor of the Student Learning Centre, so you know where to go before you line up for
-              the elevator.
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 8 }}>
-              <div style={card}>
-                <span style={label(12, { letterSpacing: '0.08em', color: '#9FB3DA' })}>SEATS FREE IN THE SLC</span>
-                <span style={{ fontSize: 40, fontWeight: 900, lineHeight: 1, color: GREEN, fontVariantNumeric: 'tabular-nums' }}>
-                  {live.loaded ? (fresh.length ? totalFree : '–') : '…'}
-                </span>
-                {staleFloors.length > 0 && (
-                  <span style={{ fontSize: 13, color: '#C9D6EE' }}>
-                    {fresh.length === 0
-                      ? 'No floor is reporting right now.'
-                      : `Not counting floor${staleFloors.length > 1 ? 's' : ''} ${staleFloors.map((f) => f.n).join(', ')}: no signal.`}
+          <CitationScope>
+            <section style={{ padding: '40px 0 36px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <h1 style={{ margin: 0, fontSize: 'clamp(2.75rem, 6vw, 5rem)', fontWeight: 900, lineHeight: 1.02, letterSpacing: '-0.015em' }}>
+                Decide <span style={{ color: GOLD }}>before</span> you ride.
+              </h1>
+              <p style={{ margin: 0, maxWidth: '40rem', fontSize: '1.25rem', lineHeight: 1.5, color: '#C9D6EE' }}>
+                Live seats and vibe for every floor of the Student Learning Centre, so you know where to go before you line up for
+                the elevator.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 8 }}>
+                <div style={card}>
+                  <span style={label(12, { letterSpacing: '0.08em', color: '#9FB3DA' })}>SEATS FREE IN THE SLC</span>
+                  <span style={{ fontSize: 40, fontWeight: 900, lineHeight: 1, color: GREEN, fontVariantNumeric: 'tabular-nums' }}>
+                    {live.loaded ? (fresh.length ? totalFree : '–') : '…'}
                   </span>
-                )}
-              </div>
-              <div style={card}>
-                <span style={label(12, { letterSpacing: '0.08em', color: '#9FB3DA' })}>ELEVATOR WAIT</span>
-                <span style={{ fontSize: 40, fontWeight: 900, lineHeight: 1, color: GOLD }}>{elev === null ? '…' : `~${elev} min`}</span>
-              </div>
-              <div style={card}>
-                <span style={label(12, { letterSpacing: '0.08em', color: '#9FB3DA' })}>STAIRS 2–3 FLOORS</span>
-                <span style={{ fontSize: 40, fontWeight: 900, lineHeight: 1, color: GREEN }}>~1 min</span>
-              </div>
-            </div>
-          </section>
-
-          <section
-            id="floors"
-            className="floors-section"
-            aria-label="Live floors"
-            style={{
-              background: '#0A2150',
-              border: '1px solid rgba(117,173,234,0.22)',
-              borderRadius: 22,
-              padding: 20,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16,
-              scrollMarginTop: 12,
-            }}
-          >
-            <div className="sr-only" aria-live="polite">
-              {announce}
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <h2 id="need-title" style={{ margin: 0, fontSize: '1.5rem', fontWeight: 900 }}>
-                    What do you need?
-                  </h2>
-                  <div role="group" aria-label="Filter floors by vibe" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {NEEDS.map((nd) => {
-                      const on = nd.id === need;
-                      return (
-                        <button
-                          key={nd.id}
-                          type="button"
-                          aria-pressed={on}
-                          onClick={() => chooseNeed(nd.id)}
-                          style={{
-                            minHeight: 44,
-                            padding: '0 18px',
-                            borderRadius: 999,
-                            border: `1px solid ${on ? GOLD : 'rgba(117,173,234,0.3)'}`,
-                            background: on ? GOLD : '#19356B',
-                            color: on ? '#0B1B3A' : '#FFFFFF',
-                            fontWeight: 700,
-                            fontSize: 15,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {nd.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {staleFloors.length > 0 && (
+                    <span style={{ fontSize: 13, color: '#C9D6EE' }}>
+                      {fresh.length === 0
+                        ? 'No floor is reporting right now.'
+                        : `Not counting floor${staleFloors.length > 1 ? 's' : ''} ${staleFloors.map((f) => f.n).join(', ')}: no signal.`}
+                    </span>
+                  )}
                 </div>
-                {live.loaded && (
-                  <div
-                    style={{
-                      flex: '1 1 320px',
-                      maxWidth: 540,
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '12px 16px',
-                      padding: '14px 18px',
-                      border: `2px solid ${rec.floor ? GREEN : GOLD}`,
-                      background: rec.floor ? 'rgba(61,219,150,0.08)' : 'rgba(244,182,1,0.08)',
-                      borderRadius: 14,
-                    }}
-                  >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <span aria-live="polite" style={{ fontSize: '1.375rem', fontWeight: 900 }}>
-                        {rec.title}
-                      </span>
-                      <span style={{ fontSize: 15, color: '#C9D6EE' }}>{rec.sub}</span>
-                    </div>
-                    {rec.floor && (
-                      <button
-                        type="button"
-                        onClick={() => openFloor(rec.floor!.n)}
-                        style={{
-                          minHeight: 44,
-                          padding: '0 16px',
-                          borderRadius: 10,
-                          border: 'none',
-                          background: GREEN,
-                          color: '#0B1B3A',
-                          fontWeight: 900,
-                          fontSize: 15,
-                          cursor: 'pointer',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        Show floor {rec.floor.n}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
-              <div style={{ flex: '1 1 440px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div aria-hidden="true" style={{ display: 'flex', gap: 16, padding: '0 20px', ...label(12, { color: '#9FB3DA' }) }}>
-                  <span style={{ width: 40 }}>FLOOR</span>
-                  <span style={{ flex: 1 }}>VIBE + OCCUPANCY</span>
-                  <span>SEATS FREE</span>
+                <div style={card}>
+                  <span style={label(12, { letterSpacing: '0.08em', color: '#9FB3DA' })}>ELEVATOR WAIT</span>
+                  <span style={{ fontSize: 40, fontWeight: 900, lineHeight: 1, color: GOLD }}>{elev === null ? '…' : `~${elev} min`}</span>
                 </div>
-                {!live.loaded && (
-                  <p style={{ margin: 0, padding: '18px 20px', borderRadius: 12, background: '#19356B', color: '#C9D6EE' }}>
-                    {live.status === 'offline' ? 'Cannot reach the LUMEN server. Retrying…' : 'Connecting to LUMEN…'}
-                  </p>
-                )}
-                {floors.map((f) => (
-                  <FloorRow
-                    key={f.n}
-                    f={f}
-                    selected={f.n === selected?.n}
-                    need={need}
-                    onPick={() => openFloor(f.n)}
-                  />
-                ))}
-                <span style={{ padding: '6px 4px 0', ...label(12, { letterSpacing: '0.04em', color: '#9FB3DA' }) }}>
-                  Tap a floor for details. Counts refresh every few seconds.
-                </span>
+                <div style={card}>
+                  <span style={label(12, { letterSpacing: '0.08em', color: '#9FB3DA' })}>STAIRS 2–3 FLOORS</span>
+                  <span style={{ fontSize: 40, fontWeight: 900, lineHeight: 1, color: GREEN }}>~1 min</span>
+                </div>
               </div>
+            </section>
 
-              {selected && <FloorDetail f={selected} floors={floors} elev={elev} detailRef={detailRef} />}
-            </div>
-          </section>
-
-          {selected && (
             <section
-              id="floor-theme-panel"
-              className="floors-section floor-theme-section"
-              data-floor={selected.n}
-              data-floor-theme={theme.nickname}
-              aria-label={`Floor ${selected.n}, ${theme.nickname} peak hours and floor plan`}
+              id="floors"
+              className="floors-section"
+              aria-label="Live floors"
               style={{
-                position: 'relative',
-                overflow: 'hidden',
-                marginTop: 16,
-                background: theme.sectionBg,
-                border: `1px solid ${theme.sectionBorder}`,
-                boxShadow: theme.sectionShadow,
+                background: '#0A2150',
+                border: '1px solid rgba(117,173,234,0.22)',
                 borderRadius: 22,
                 padding: 20,
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 16,
-                transition: 'border-color 0.45s ease, box-shadow 0.45s ease',
+                scrollMarginTop: 12,
               }}
             >
-              <FloorBackdrop activeFloor={activeFloor} />
-              <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '6px 16px' }}>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '8px 12px' }}>
-                    <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 900, textShadow: theme.textShadow }}>
-                      Floor {selected.n} · {theme.nickname}
+              <div className="sr-only" aria-live="polite">
+                {announce}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <h2 id="need-title" style={{ margin: 0, fontSize: '1.5rem', fontWeight: 900 }}>
+                      What do you need?
                     </h2>
-                    <span
+                    <div role="group" aria-label="Filter floors by vibe" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {NEEDS.map((nd) => {
+                        const on = nd.id === need;
+                        return (
+                          <button
+                            key={nd.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => chooseNeed(nd.id)}
+                            style={{
+                              minHeight: 44,
+                              padding: '0 18px',
+                              borderRadius: 999,
+                              border: `1px solid ${on ? GOLD : 'rgba(117,173,234,0.3)'}`,
+                              background: on ? GOLD : '#19356B',
+                              color: on ? '#0B1B3A' : '#FFFFFF',
+                              fontWeight: 700,
+                              fontSize: 15,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {nd.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  {live.loaded && (
+                    <div
                       style={{
-                        ...label(11.5, { color: theme.badgeText, fontWeight: 700, letterSpacing: '0.06em' }),
-                        padding: '3px 10px',
-                        borderRadius: 999,
-                        border: `1px solid ${theme.badgeBorder}`,
-                        background: theme.badgeBg,
-                        backdropFilter: 'blur(8px)',
-                        WebkitBackdropFilter: 'blur(8px)',
+                        flex: '1 1 320px',
+                        maxWidth: 540,
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px 16px',
+                        padding: '14px 18px',
+                        border: `2px solid ${rec.floor ? GREEN : GOLD}`,
+                        background: rec.floor ? 'rgba(61,219,150,0.08)' : 'rgba(244,182,1,0.08)',
+                        borderRadius: 14,
                       }}
                     >
-                      SLC LEVEL {selected.n}
-                    </span>
-                  </div>
-                  <span style={{ fontSize: 14, color: theme.muted, textShadow: theme.textShadow }}>{theme.tagline}</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <span aria-live="polite" style={{ fontSize: '1.375rem', fontWeight: 900 }}>
+                          {rec.title}
+                        </span>
+                        <span style={{ fontSize: 15, color: '#C9D6EE' }}>{rec.sub}</span>
+                      </div>
+                      {rec.floor && (
+                        <button
+                          type="button"
+                          onClick={() => openFloor(rec.floor!.n)}
+                          style={{
+                            minHeight: 44,
+                            padding: '0 16px',
+                            borderRadius: 10,
+                            border: 'none',
+                            background: GREEN,
+                            color: '#0B1B3A',
+                            fontWeight: 900,
+                            fontSize: 15,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          Show floor {rec.floor.n}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                <PeakHoursCharts floor={selected.n} seats={selected.cap} compact={isPhone} theme={theme} />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+                <div style={{ flex: '1 1 440px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div aria-hidden="true" style={{ display: 'flex', gap: 16, padding: '0 20px', ...label(12, { color: '#9FB3DA' }) }}>
+                    <span style={{ width: 40 }}>FLOOR</span>
+                    <span style={{ flex: 1 }}>VIBE + OCCUPANCY</span>
+                    <span>SEATS FREE</span>
+                  </div>
+                  {!live.loaded && (
+                    <p style={{ margin: 0, padding: '18px 20px', borderRadius: 12, background: '#19356B', color: '#C9D6EE' }}>
+                      {live.status === 'offline' ? 'Cannot reach the LUMEN server. Retrying…' : 'Connecting to LUMEN…'}
+                    </p>
+                  )}
+                  {floors.map((f) => (
+                    <FloorRow
+                      key={f.n}
+                      f={f}
+                      selected={f.n === selected?.n}
+                      need={need}
+                      onPick={() => openFloor(f.n)}
+                    />
+                  ))}
+                  <span style={{ padding: '6px 4px 0', ...label(12, { letterSpacing: '0.04em', color: '#9FB3DA' }) }}>
+                    Tap a floor for details. Counts refresh every few seconds.
+                  </span>
+                  <p style={{ margin: 0, padding: '2px 4px 0', fontSize: 13, lineHeight: 1.55, color: '#C9D6EE' }}>
+                    <b style={{ color: '#FFFFFF' }}>How we pick:</b> the closest floor with at least {PLENTY_OF_ROOM_SEATS} free seats, the first one that is good
+                    enough rather than hunting for the best
+                    <Cite k="S17" /> ({PLENTY_OF_ROOM_SEATS} seats is a design choice). <b style={{ color: '#FFFFFF' }}>Noise words:</b> Library quiet under{' '}
+                    {QUIET_MAX_DB} dB, the indoor level EPA identified for conversation, sleep and work
+                    <Cite k="S18" />; Low chatter from {QUIET_MAX_DB} to {SOCIAL_MIN_DB} dB; Social above {SOCIAL_MIN_DB} dB, louder than normal conversation
+                    <Cite k="S19" />.
+                  </p>
+                </div>
+
+                {selected && <FloorDetail f={selected} floors={floors} elev={elev} detailRef={detailRef} />}
+              </div>
+            </section>
+
+            {selected && (
+              <section
+                id="floor-theme-panel"
+                className="floors-section floor-theme-section"
+                data-floor={selected.n}
+                data-floor-theme={theme.nickname}
+                aria-label={`Floor ${selected.n}, ${theme.nickname} peak hours and floor plan`}
+                style={{
+                  position: 'relative',
+                  overflow: 'hidden',
+                  marginTop: 16,
+                  background: theme.sectionBg,
+                  border: `1px solid ${theme.sectionBorder}`,
+                  boxShadow: theme.sectionShadow,
+                  borderRadius: 22,
+                  padding: 20,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 16,
+                  transition: 'border-color 0.45s ease, box-shadow 0.45s ease',
+                }}
+              >
+                <FloorBackdrop activeFloor={activeFloor} />
+                <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '6px 16px' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '8px 12px' }}>
+                      <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 900, textShadow: theme.textShadow }}>
+                        Floor {selected.n} · {theme.nickname}
+                      </h2>
+                      <span
+                        style={{
+                          ...label(11.5, { color: theme.badgeText, fontWeight: 700, letterSpacing: '0.06em' }),
+                          padding: '3px 10px',
+                          borderRadius: 999,
+                          border: `1px solid ${theme.badgeBorder}`,
+                          background: theme.badgeBg,
+                          backdropFilter: 'blur(8px)',
+                          WebkitBackdropFilter: 'blur(8px)',
+                        }}
+                      >
+                        SLC LEVEL {selected.n}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: 14, color: theme.muted, textShadow: theme.textShadow }}>{theme.tagline}</span>
+                  </div>
+
+                  <PeakHoursCharts floor={selected.n} seats={selected.cap} compact={isPhone} theme={theme} />
+                  <Link
+                    to="/data"
+                    style={{
+                      alignSelf: 'flex-start',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      minHeight: 44,
+                      fontSize: 14,
+                      fontWeight: 700,
+                      color: '#FFFFFF',
+                      textShadow: theme.textShadow,
+                    }}
+                  >
+                    How these charts are computed (MATLAB math + Kalman filter) →
+                  </Link>
+
+                  <FloorPlan floor={selected.n} liveFloor={selected} compact={isPhone} theme={theme} />
+                </div>
+              </section>
+            )}
+
+            <section style={{ padding: '72px 0 24px', display: 'flex', flexDirection: 'column', gap: 28 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: '46rem' }}>
+                <span style={label(13, { letterSpacing: '0.14em', color: GOLD })}>WHY LUMEN</span>
+                <h2 style={{ margin: 0, fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 900, lineHeight: 1.05 }}>One screen. Every floor.</h2>
+                <p style={{ margin: 0, fontSize: '1.125rem', lineHeight: 1.55, color: '#C9D6EE' }}>
+                  Right now, SLC students can't see which floors have open seats or the right vibe until they ride there. So they
+                  crowd the elevators and lose 5–15 minutes of every break searching.
+                </p>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+                <Stat big="1" unit="glance" color={GOLD}>
+                  Every floor, one screen. Seats and vibe for floors 2 to 8, in the lobby or on your phone.
+                </Stat>
+                <Stat big="1" unit="ride" color={GOLD}>
+                  Straight to the right floor. No more stopping at every floor just to look around.
+                </Stat>
+                <Stat big="5–15" unit="min back" color={GREEN}>
+                  Every break. That's the time students told us they lose hunting for a seat.
+                </Stat>
+              </div>
+            </section>
+
+            <section
+              style={{
+                marginTop: 24,
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 32,
+                alignItems: 'center',
+                padding: 32,
+                background: '#0A2150',
+                border: '1px solid rgba(117,173,234,0.22)',
+                borderRadius: 22,
+              }}
+            >
+              <div style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <span style={label(13, { letterSpacing: '0.14em', color: GOLD })}>HOW IT COUNTS</span>
+                <h2 style={{ margin: 0, fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 900, lineHeight: 1.05 }}>Counts people, not faces.</h2>
+                <p style={{ margin: 0, fontSize: '1.0625rem', lineHeight: 1.55, color: '#C9D6EE' }}>
+                  Infrared counters at each floor's entrance add one when someone walks in and subtract one when they walk out. Seats
+                  free is the floor's capacity minus the people on it. No cameras, no images, no accounts.
+                </p>
                 <Link
-                  to="/data"
+                  to="/hardware"
                   style={{
                     alignSelf: 'flex-start',
                     display: 'inline-flex',
                     alignItems: 'center',
                     minHeight: 44,
-                    fontSize: 14,
-                    fontWeight: 700,
-                    color: '#FFFFFF',
-                    textShadow: theme.textShadow,
+                    padding: '0 18px',
+                    borderRadius: 10,
+                    background: GOLD,
+                    color: '#0B1B3A',
+                    fontWeight: 900,
+                    fontSize: 15,
+                    textDecoration: 'none',
                   }}
                 >
-                  How these charts are computed (MATLAB math + Kalman filter) →
+                  See the hardware plan →
                 </Link>
+              </div>
+              <ul style={{ flex: '1 1 340px', minWidth: 0, listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <HowItem
+                  title="Infrared entry and exit counters"
+                  text="In +1 and out −1 at every floor door, so the count stays live."
+                  icon={
+                    <>
+                      <path d="M5 21V4h9v17" />
+                      <path d="M3 21h18" />
+                      <path d="M17 9h4" />
+                      <path d="M19 7l2 2-2 2" />
+                      <path d="M11 13h.01" />
+                    </>
+                  }
+                />
+                <HowItem
+                  title="Decibel-only noise sensors"
+                  text="A sound level, never a recording. No audio is kept."
+                  icon={
+                    <>
+                      <path d="M4 14v-4" />
+                      <path d="M8 17V7" />
+                      <path d="M12 20V4" />
+                      <path d="M16 16V8" />
+                      <path d="M20 13v-2" />
+                    </>
+                  }
+                />
+                <HowItem
+                  title="Same data, three places"
+                  text="The lobby screen, this site, and a screen on every floor."
+                  icon={
+                    <>
+                      <rect x="2" y="4" width="13" height="10" rx="2" />
+                      <rect x="17" y="8" width="5" height="12" rx="1.5" />
+                      <path d="M6 18h5" />
+                      <path d="M8.5 14v4" />
+                    </>
+                  }
+                />
+              </ul>
+            </section>
 
-                <FloorPlan floor={selected.n} liveFloor={selected} compact={isPhone} theme={theme} />
+            <section style={{ padding: '64px 0 24px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <h2 style={{ margin: 0, fontSize: 'clamp(1.75rem, 3vw, 2.25rem)', fontWeight: 900 }}>See it around the SLC</h2>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+                <ScreenCard to="/lobby" kicker="FLOOR 1 · BY THE ELEVATORS" title="Lobby display">
+                  Every floor on one screen, with the elevator wait and a QR code.
+                </ScreenCard>
+                <ScreenCard to="/#floors" kicker="ANYWHERE · SCAN ONCE" title="On your phone">
+                  Full live site on mobile — starts with a floor selected, live seats, noise and floor plan.
+                </ScreenCard>
+                <ScreenCard to="/floor/7" kicker="EVERY FLOOR" title="Floor screens">
+                  Occupancy, study zones and a floor map, right where you step out.
+                </ScreenCard>
               </div>
             </section>
-          )}
 
-          <section style={{ padding: '72px 0 24px', display: 'flex', flexDirection: 'column', gap: 28 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: '46rem' }}>
-              <span style={label(13, { letterSpacing: '0.14em', color: GOLD })}>WHY LUMEN</span>
-              <h2 style={{ margin: 0, fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 900, lineHeight: 1.05 }}>One screen. Every floor.</h2>
-              <p style={{ margin: 0, fontSize: '1.125rem', lineHeight: 1.55, color: '#C9D6EE' }}>
-                Right now, SLC students can't see which floors have open seats or the right vibe until they ride there. So they
-                crowd the elevators and lose 5–15 minutes of every break searching.
-              </p>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-              <Stat big="1" unit="glance" color={GOLD}>
-                Every floor, one screen. Seats and vibe for floors 2 to 8, in the lobby or on your phone.
-              </Stat>
-              <Stat big="1" unit="ride" color={GOLD}>
-                Straight to the right floor. No more stopping at every floor just to look around.
-              </Stat>
-              <Stat big="5–15" unit="min back" color={GREEN}>
-                Every break. That's the time students told us they lose hunting for a seat.
-              </Stat>
-            </div>
-          </section>
-
-          <section
-            style={{
-              marginTop: 24,
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 32,
-              alignItems: 'center',
-              padding: 32,
-              background: '#0A2150',
-              border: '1px solid rgba(117,173,234,0.22)',
-              borderRadius: 22,
-            }}
-          >
-            <div style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <span style={label(13, { letterSpacing: '0.14em', color: GOLD })}>HOW IT COUNTS</span>
-              <h2 style={{ margin: 0, fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 900, lineHeight: 1.05 }}>Counts people, not faces.</h2>
-              <p style={{ margin: 0, fontSize: '1.0625rem', lineHeight: 1.55, color: '#C9D6EE' }}>
-                Infrared counters at each floor's entrance add one when someone walks in and subtract one when they walk out. Seats
-                free is the floor's capacity minus the people on it. No cameras, no images, no accounts.
-              </p>
-              <Link
-                to="/hardware"
-                style={{
-                  alignSelf: 'flex-start',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  minHeight: 44,
-                  padding: '0 18px',
-                  borderRadius: 10,
-                  background: GOLD,
-                  color: '#0B1B3A',
-                  fontWeight: 900,
-                  fontSize: 15,
-                  textDecoration: 'none',
-                }}
-              >
-                See the hardware plan →
-              </Link>
-            </div>
-            <ul style={{ flex: '1 1 340px', minWidth: 0, listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <HowItem
-                title="Infrared entry and exit counters"
-                text="In +1 and out −1 at every floor door, so the count stays live."
-                icon={
-                  <>
-                    <path d="M5 21V4h9v17" />
-                    <path d="M3 21h18" />
-                    <path d="M17 9h4" />
-                    <path d="M19 7l2 2-2 2" />
-                    <path d="M11 13h.01" />
-                  </>
-                }
-              />
-              <HowItem
-                title="Decibel-only noise sensors"
-                text="A sound level, never a recording. No audio is kept."
-                icon={
-                  <>
-                    <path d="M4 14v-4" />
-                    <path d="M8 17V7" />
-                    <path d="M12 20V4" />
-                    <path d="M16 16V8" />
-                    <path d="M20 13v-2" />
-                  </>
-                }
-              />
-              <HowItem
-                title="Same data, three places"
-                text="The lobby screen, this site, and a screen on every floor."
-                icon={
-                  <>
-                    <rect x="2" y="4" width="13" height="10" rx="2" />
-                    <rect x="17" y="8" width="5" height="12" rx="1.5" />
-                    <path d="M6 18h5" />
-                    <path d="M8.5 14v4" />
-                  </>
-                }
-              />
-            </ul>
-          </section>
-
-          <section style={{ padding: '64px 0 24px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <h2 style={{ margin: 0, fontSize: 'clamp(1.75rem, 3vw, 2.25rem)', fontWeight: 900 }}>See it around the SLC</h2>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-              <ScreenCard to="/lobby" kicker="FLOOR 1 · BY THE ELEVATORS" title="Lobby display">
-                Every floor on one screen, with the elevator wait and a QR code.
-              </ScreenCard>
-              <ScreenCard to="/#floors" kicker="ANYWHERE · SCAN ONCE" title="On your phone">
-                Full live site on mobile — starts with a floor selected, live seats, noise and floor plan.
-              </ScreenCard>
-              <ScreenCard to="/floor/7" kicker="EVERY FLOOR" title="Floor screens">
-                Occupancy, study zones and a floor map, right where you step out.
-              </ScreenCard>
-            </div>
-          </section>
+            <References />
+          </CitationScope>
         </main>
 
         <footer

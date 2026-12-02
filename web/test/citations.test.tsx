@@ -8,6 +8,7 @@ import { FloorsProvider } from '../src/lib/floors';
 import { createCitationRegistry, isRefKey, REFERENCES } from '../src/lib/references';
 import DataMath from '../src/pages/data/DataMath';
 import Hardware from '../src/pages/hardware/Hardware';
+import Home from '../src/pages/Home';
 
 const src = (rel: string) => readFileSync(fileURLToPath(new URL(`../src/${rel}`, import.meta.url)), 'utf8');
 
@@ -15,6 +16,7 @@ const src = (rel: string) => readFileSync(fileURLToPath(new URL(`../src/${rel}`,
 const PAGES: [string, ComponentType, string[]][] = [
   ['/hardware', Hardware, ['pages/hardware/Hardware.tsx', 'pages/hardware/HardwareContent.tsx']],
   ['/data', DataMath, ['pages/data/DataMath.tsx']],
+  ['/', Home, ['pages/Home.tsx']],
 ];
 
 function render(route: string, Page: ComponentType): string {

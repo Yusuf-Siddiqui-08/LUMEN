@@ -8,6 +8,7 @@ function result = run_lumen_peak_hours(dataFile, showFigures)
 %   2 work out typical weekday 7am to 11pm for every floor
 %   3 save web/src/data/peakHours.json for website
 %   4 save graphs in matlab/output/
+%   5 test a kalman filter that denoises the live noise readings
 
 % no file given so pick default later
 if nargin < 1
@@ -186,6 +187,85 @@ legend(names, 'Location', 'eastoutside');
 grid on;
 saveGraph(fig, outputFolder, 'slc_all_floors_peak_hours', showFigures);   % save png and svg
 fprintf('Saved graphs in %s\n', outputFolder);
+
+%% 5 kalman filter to denoise live noise readings
+% mics send a reading every 10 s and single readings jump around a lot
+% a kalman filter keeps a running best guess so the screen label doesnt flicker
+% the hourly Leq above still uses the raw readings because Leq needs the loud moments
+% our log only has a reading every 15 min so we simulate a 10 s stream for floor 7
+% floor 7 sits right on the 45 dB quiet line at noon so flicker shows up most there
+i7 = find([cfg.floors.floor] == 7);                       % row for floor 7
+dt = 10;                                                  % seconds between mic readings
+tSec = hours(1) * 3600 : dt : hours(end) * 3600 + 3599;   % every 10 s from 7:00 to 23:59
+trueDb = interp1(hours + 0.5, allNoise(i7, :), tSec / 3600, 'linear', 'extrap');   % smooth true level from hourly Leq
+sigma = 3;                                                % assumed spread of one reading in dB, swap for measured value once mics are live
+rng(1);                                                   % same random numbers every run
+measDb = trueDb + sigma * randn(size(trueDb));            % what the mic would report
+R = sigma^2;                                              % measurement noise variance
+numHours = numel(tSec) * dt / 3600;                       % hours simulated
+
+Qs = logspace(-4, 0, 25);                % process noise to try, dB^2 per reading (bigger = trusts new readings more)
+rmsErr = zeros(size(Qs));                % how far the filtered value is from the true level
+flipsPerHour = zeros(size(Qs));          % how often the screen label would change
+t90 = zeros(size(Qs));                   % seconds to show 90% of a sudden 10 dB jump
+stepIn = [zeros(1, 300), 10 * ones(1, 900)];   % test signal quiet then 10 dB louder
+for k = 1:numel(Qs)
+    est = kalman1d(measDb, Qs(k), R);
+    rmsErr(k) = sqrt(mean((est - trueDb) .^ 2));
+    flipsPerHour(k) = sum(diff(noiseBand(est)) ~= 0) / numHours;
+    stepOut = kalman1d(stepIn, Qs(k), R);   % no random noise here just the jump
+    j = find(stepOut(301:end) >= 9, 1);            % first reading at 90% of the jump
+    if isempty(j)
+        t90(k) = NaN;                              % never got there in the test window
+    else
+        t90(k) = j * dt;
+    end
+end
+[~, best] = min(rmsErr);                 % pick the setting closest to the true level
+estBest = kalman1d(measDb, Qs(best), R);
+rawFlips = sum(diff(noiseBand(measDb)) ~= 0) / numHours;
+trueFlips = sum(diff(noiseBand(trueDb)) ~= 0);
+fprintf('Kalman on floor 7: best Q = %.4f dB^2, RMS error %.2f dB (raw %.2f dB)\n', ...
+    Qs(best), rmsErr(best), sqrt(mean((measDb - trueDb) .^ 2)));
+fprintf('Label changes per hour: raw %.1f, filtered %.2f (true level crosses a band %d times a day)\n', ...
+    rawFlips, flipsPerHour(best), trueFlips);
+fprintf('Time to show 90%% of a 10 dB jump: %.1f min\n', t90(best) / 60);
+
+fig = figure('Visible', showFigures, 'Position', [60, 80, 1400, 460]);   % new window hidden unless asked
+% left raw vs filtered around midday
+subplot(1, 3, 1);
+hold on;
+win = tSec >= 10 * 3600 & tSec < 15 * 3600;    % 10:00 to 15:00
+plot(tSec(win) / 3600, measDb(win), '.', 'Color', [0.75, 0.75, 0.75]);   % raw readings grey dots
+plot(tSec(win) / 3600, trueDb(win), 'k--', 'LineWidth', 1.5);           % true level
+plot(tSec(win) / 3600, estBest(win), 'b-', 'LineWidth', 2);             % kalman estimate
+yline(45, 'g--', '45 dB Quiet');
+title('Floor 7, simulated 10 s readings');
+xlabel('Hour of day');
+ylabel('Noise (dB)');
+legend({'Raw readings', 'True level', 'Kalman estimate'}, 'Location', 'southwest');
+grid on;
+% middle accuracy vs setting
+subplot(1, 3, 2);
+semilogx(Qs, rmsErr, 'b-o', 'LineWidth', 1.5);
+hold on;
+semilogx(Qs(best), rmsErr(best), 'rp', 'MarkerSize', 16, 'MarkerFaceColor', 'r');   % chosen setting
+title(sprintf('Error vs Q, best Q = %.4f', Qs(best)));
+xlabel('Process noise Q (dB^2 per reading)');
+ylabel('RMS error (dB)');
+grid on;
+% right flicker vs speed trade off
+subplot(1, 3, 3);
+loglog(Qs, flipsPerHour, 'm-o', 'LineWidth', 1.5);
+hold on;
+loglog(Qs, t90 / 60, 'k-s', 'LineWidth', 1.5);
+loglog(Qs(best) * [1, 1], [0.1, 200], 'r--');   % chosen setting
+ylim([0.1, 200]);                               % zero changes cant show on a log axis
+title('Smooth vs fast');
+xlabel('Process noise Q (dB^2 per reading)');
+legend({'Label changes per hour', 'Minutes to 90% of a jump'}, 'Location', 'northwest');
+grid on;
+saveGraph(fig, outputFolder, 'floor_7_kalman_noise', showFigures);   % save png and svg
 end
 
 
@@ -330,6 +410,28 @@ ylabel('Noise (dB)');
 grid on;
 
 saveGraph(fig, outputFolder, sprintf('floor_%d_peak_hours', floorNum), showFigures);   % save png and svg
+end
+
+
+function est = kalman1d(z, Q, R)
+% 1d kalman filter, true level does a random walk and each reading = level + noise
+% Q how much the true level can move between readings, R how noisy one reading is
+est = zeros(size(z));
+x = z(1);    % start at the first reading
+P = R;       % and trust it as much as one reading
+for k = 1:numel(z)
+    P = P + Q;                  % predict, the level may have moved
+    K = P / (P + R);            % kalman gain, how much to trust the new reading
+    x = x + K * (z(k) - x);     % update the guess toward the reading
+    P = (1 - K) * P;            % less unsure after using the reading
+    est(k) = x;
+end
+end
+
+
+function b = noiseBand(db)
+% screen band 0 quiet under 45, 1 low chatter 45 to 60, 2 social over 60
+b = (db >= 45) + (db > 60);
 end
 
 

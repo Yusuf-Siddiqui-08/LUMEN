@@ -1,3 +1,4 @@
+import { QUIET_MAX_DB, SOCIAL_MIN_DB } from './noiseBands';
 import type { FloorsPayload, Vibe } from './types';
 
 /* ---------- Design tokens ---------- */
@@ -121,15 +122,22 @@ export function lastUpdatedText(ageS: number | null): string {
   return `Last updated ${min} min ago`;
 }
 
+/**
+ * Noise word for a reading, on the same bands as the charts and the Kalman test:
+ * under 45 dB "Library quiet", 45 to 60 dB "Low chatter", over 60 dB "Social".
+ * There is no fourth "Loud" tier: it would need a third threshold with no source.
+ */
 export function dbWord(db: number): string {
-  return db < 45 ? 'Library quiet' : db < 55 ? 'Low chatter' : db < 62 ? 'Chatty' : 'Loud';
+  if (db < QUIET_MAX_DB) return 'Library quiet';
+  if (db <= SOCIAL_MIN_DB) return 'Low chatter';
+  return 'Social';
 }
 
-/** Ten-bar noise meter: how many bars are lit and in what colour. */
+/** Ten-bar noise meter: how many bars are lit and in what colour (green under 45, gold 45 to 60, red over 60). */
 export function noiseMeter(db: number): { lit: number; color: string } {
   return {
     lit: Math.max(1, Math.min(10, Math.round((db - 30) / 4))),
-    color: db < 50 ? GREEN : db < 60 ? GOLD : RED,
+    color: db < QUIET_MAX_DB ? GREEN : db <= SOCIAL_MIN_DB ? GOLD : RED,
   };
 }
 

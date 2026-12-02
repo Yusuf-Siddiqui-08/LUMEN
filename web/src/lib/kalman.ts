@@ -5,6 +5,7 @@
  * code. The random numbers differ from MATLAB's rng(1), so the values are close
  * to, not identical with, what MATLAB prints.
  */
+import { QUIET_MAX_DB, SOCIAL_MIN_DB } from './noiseBands';
 
 /** 1D Kalman filter. Matches kalman1d(z, Q, R) in the MATLAB file line for line. */
 export function kalman1d(z: readonly number[], Q: number, R: number): number[] {
@@ -28,9 +29,9 @@ export function steadyStateGain(Q: number, R: number): number {
   return pPrior / (pPrior + R);
 }
 
-/** Screen band: 0 Quiet under 45 dB, 1 Low chatter 45 to 60 dB, 2 Social over 60 dB. */
+/** Screen band: 0 Quiet under 45 dB, 1 Low chatter 45 to 60 dB, 2 Social over 60 dB (edges from noiseBands.ts). */
 export function noiseBand(db: number): 0 | 1 | 2 {
-  return ((db >= 45 ? 1 : 0) + (db > 60 ? 1 : 0)) as 0 | 1 | 2;
+  return ((db >= QUIET_MAX_DB ? 1 : 0) + (db > SOCIAL_MIN_DB ? 1 : 0)) as 0 | 1 | 2;
 }
 
 /** Number of times the band changes along a series. */

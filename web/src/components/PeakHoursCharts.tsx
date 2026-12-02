@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { FloorTheme } from '../lib/floorThemes';
 import { BLUE, GOLD, GREEN, MONO, MUTED, MUTED_2, RED, RED_TEXT, seatColor } from '../lib/logic';
+import { QUIET_MAX_DB, SOCIAL_MIN_DB } from '../lib/noiseBands';
 import {
   busiestHour,
   busiestIndex,
@@ -53,14 +54,14 @@ const monoLabel = (size = 12, color = MUTED): CSSProperties => ({
 });
 
 function bandColor(db: number): string {
-  if (db < 45) return GREEN;
-  if (db <= 60) return GOLD;
+  if (db < QUIET_MAX_DB) return GREEN;
+  if (db <= SOCIAL_MIN_DB) return GOLD;
   return RED_TEXT;
 }
 
 function bandName(db: number): string {
-  if (db < 45) return 'Quiet';
-  if (db <= 60) return 'Low chatter';
+  if (db < QUIET_MAX_DB) return 'Quiet';
+  if (db <= SOCIAL_MIN_DB) return 'Low chatter';
   return 'Social';
 }
 
@@ -363,8 +364,8 @@ function NoiseChart({
   const yMax = Math.max(65, Math.ceil((maxDb + 4) / 5) * 5);
   const yOf = (db: number) => plotBottom - ((db - yMin) / (yMax - yMin)) * plotH;
 
-  const y45 = yOf(45);
-  const y60 = yOf(60);
+  const y45 = yOf(QUIET_MAX_DB);
+  const y60 = yOf(SOCIAL_MIN_DB);
   const yTop = yOf(yMax);
   const yBot = yOf(yMin);
 
@@ -417,15 +418,15 @@ function NoiseChart({
           {yMax}
         </text>
 
-        {/* Reference lines at 45 dB and 60 dB */}
+        {/* Reference lines at the band edges, 45 dB and 60 dB (lib/noiseBands.ts) */}
         <line x1={plotLeft} y1={y45} x2={plotRight} y2={y45} stroke={GREEN} strokeOpacity={0.8} strokeDasharray="5 4" strokeWidth={1.3} />
         <text x={plotLeft - 5} y={y45 + 4} fontFamily={MONO} fontSize={fontSize} fontWeight={700} fill={GREEN} textAnchor="end">
-          45
+          {QUIET_MAX_DB}
         </text>
 
         <line x1={plotLeft} y1={y60} x2={plotRight} y2={y60} stroke={RED_TEXT} strokeOpacity={0.85} strokeDasharray="5 4" strokeWidth={1.3} />
         <text x={plotLeft - 5} y={y60 + 4} fontFamily={MONO} fontSize={fontSize} fontWeight={700} fill={RED_TEXT} textAnchor="end">
-          60
+          {SOCIAL_MIN_DB}
         </text>
 
         {/* Band labels placed inside clear zones of each band */}
@@ -516,9 +517,9 @@ function NoiseChart({
       </svg>
 
       <div aria-hidden="true" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px', fontSize: 12, color: muted }}>
-        <span style={{ color: GREEN }}>&lt;45 dB Quiet</span>
-        <span style={{ color: GOLD }}>45–60 Low chatter</span>
-        <span style={{ color: RED_TEXT }}>&gt;60 dB Social</span>
+        <span style={{ color: GREEN }}>&lt;{QUIET_MAX_DB} dB Quiet</span>
+        <span style={{ color: GOLD }}>{`${QUIET_MAX_DB}–${SOCIAL_MIN_DB}`} Low chatter</span>
+        <span style={{ color: RED_TEXT }}>&gt;{SOCIAL_MIN_DB} dB Social</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
           <svg width="15" height="8" viewBox="0 0 15 8">
             <line x1="0" y1="4" x2="15" y2="4" stroke="#FFFFFF" strokeOpacity={0.82} strokeWidth="1.6" strokeDasharray="4 2.5" />
